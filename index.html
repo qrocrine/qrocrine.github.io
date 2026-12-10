@@ -107,6 +107,24 @@ input:focus,select:focus{outline:2px solid color-mix(in srgb,var(--caramel) 55%,
 .mods{display:flex;flex-direction:column;gap:10px;margin-top:4px}
 .mod{display:grid;grid-template-columns:130px 1fr 52px;gap:10px;align-items:center;font-size:15px}
 .mod .n{text-align:right;color:var(--muted);font-size:14px}
+.modc{border-top:4px solid var(--c)}
+.mhead{display:flex;justify-content:space-between;align-items:baseline}.mhead h3{margin:0 0 8px;color:var(--c)}.mhead .n{color:var(--muted);font-size:14px}
+.yr{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
+.yr summary{cursor:pointer;list-style:none;font-weight:600}.yr summary::-webkit-details-marker{display:none}
+.yr summary span:first-child::before{content:'▸ ';color:var(--c)}.yr[open] summary span:first-child::before{content:'▾ '}
+.subs{display:flex;flex-direction:column;gap:8px;margin:10px 0 2px 14px}
+.mod.sub{font-size:13.5px;color:var(--ink);text-decoration:none;grid-template-columns:1fr 90px 44px}.mod.sub .n{font-size:12.5px}
+.mod.sub:hover span:first-child{color:var(--c)}
+.ccours{font-size:12.5px;color:var(--c);font-weight:600;margin-bottom:2px}
+.stars{color:#e0a100;letter-spacing:1px;font-size:14px}.stars .off{color:var(--line)}
+.cm{margin-top:14px;border-top:1px dashed var(--line);padding-top:10px}
+.cm-t{background:none;border:0;color:var(--brand);font:inherit;font-size:14.5px;font-weight:600;cursor:pointer;padding:4px 0}
+.cm-b{margin-top:8px;display:flex;flex-direction:column;gap:8px}
+.cm-i{background:var(--soft);border-radius:10px;padding:8px 12px;font-size:14.5px}
+.cm-h{font-size:12.5px;color:var(--muted);margin-bottom:3px}
+.cm-x{background:none;border:0;color:var(--ko);font-size:12.5px;cursor:pointer;padding:0 0 0 6px}
+.cm-in{width:100%;min-height:70px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font:inherit;font-size:15px;background:var(--surface);color:var(--ink);box-sizing:border-box}
+.cm-p{align-self:flex-start}
 .sect{margin:24px 0 10px;font-family:Sora;font-size:13px;letter-spacing:2px;text-transform:uppercase;color:var(--muted)}
 /* trainer */
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
@@ -177,6 +195,40 @@ th{background:var(--soft);font-size:13.5px}
 .toast.on{opacity:1}
 .spin{width:28px;height:28px;border:3px solid var(--line);border-top-color:var(--caramel);border-radius:50%;animation:sp 0.8s linear infinite;margin:60px auto}
 @keyframes sp{to{transform:rotate(360deg)}}
+
+.sel{flex:1;text-align:left;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:12px;padding:10px 34px 10px 14px;font:inherit;font-size:16px;cursor:pointer;position:relative;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sel::after{content:'▾';position:absolute;right:13px;top:50%;transform:translateY(-50%);color:var(--muted)}
+.cpanel{padding:14px;margin:0 0 12px;max-height:60vh;overflow:auto}
+.cp-top{display:flex;flex-direction:column;gap:4px;margin:-14px -14px 10px;padding:14px;position:sticky;top:-14px;background:var(--surface);z-index:2;border-bottom:1px solid var(--line)}.cp-top .muted{font-size:13.5px}
+.cp-act{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}.cp-act .btn{padding:7px 12px;font-size:14.5px}
+.cp-g{border-top:1px solid var(--line);padding:8px 0}
+.cp-gh{display:flex;gap:8px;align-items:center;font-weight:700;font-size:14.5px;color:var(--brand);padding:4px 0;cursor:pointer}
+.cp-i{display:flex;gap:8px;align-items:center;font-size:14.5px;padding:5px 0 5px 22px;cursor:pointer}.cp-i span:first-of-type{flex:1}.cp-i .n{color:var(--muted);font-size:13px}
+.cp-i input,.cp-gh input{accent-color:var(--brand);width:17px;height:17px}
+/* ── Interactions (survol, appui, apparitions) ── */
+.card,.btn,.chip,.tog,.case,.feat,.stat,.mod.sub,.j-ok,.j-ko,.sb,.tabbar a,.cm-t,select,input,textarea{transition:transform .18s ease,box-shadow .18s ease,background-color .18s ease,border-color .18s ease,color .18s ease}
+@media (hover:hover){
+ .case:hover,.feat:hover,.modc:hover,.stat:hover{transform:translateY(-3px);box-shadow:0 10px 24px rgba(74,37,17,.13)}
+ .btn:hover,.tog:hover{transform:translateY(-1px);border-color:var(--caramel);box-shadow:0 4px 12px rgba(74,37,17,.12)}
+ .btn.pri:hover{filter:brightness(1.07)}
+ .chip:hover{border-color:var(--caramel);color:var(--ink)}
+ .j-ok:hover,.j-ko:hover,.sb:hover{transform:translateY(-2px);box-shadow:0 6px 14px rgba(0,0,0,.1)}
+ .mod.sub:hover{transform:translateX(3px)}
+ .qcard:hover{box-shadow:0 12px 30px rgba(74,37,17,.12)}
+ select:hover,input:hover,textarea:hover{border-color:var(--caramel)}
+ .tabbar a:hover{color:var(--brand)}
+}
+.btn:active,.chip:active,.tog:active,.case:active,.j-ok:active,.j-ko:active,.sb:active,.feat:active{transform:scale(.97)}
+.tabbar a:active svg{transform:scale(.88)}
+.tabbar a svg{transition:transform .15s ease}
+select:focus,input:focus,textarea:focus{outline:none;border-color:var(--caramel);box-shadow:0 0 0 3px rgba(212,138,58,.2)}
+@keyframes qIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes qPop{from{opacity:0;transform:scale(.98)}to{opacity:1;transform:none}}
+#app>*{animation:qIn .28s ease both}
+.qcard{animation:qPop .22s ease both}
+.ans,.q.open .ansd,.cm-b{animation:qIn .25s ease both}
+.case{animation:qIn .3s ease both}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
