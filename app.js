@@ -534,7 +534,7 @@ function vHome() {
     <div class="cta" style="justify-content:flex-start"><a class="btn pri" href="#/cartes" id="goNew">Continuer</a>${cc.ko ? `<a class="btn" href="#/cartes" id="goKo">Revoir mes ${cc.ko} ratées</a>` : ''}</div></div>
    ${mc.n ? `<div class="card tile"><h3>QCM</h3><div><span class="big">${mc.ok}</span> <span class="muted">/ ${mc.n} réussis</span></div>${barHTML(mc)}
     <div class="legend"><span><i class="dot" style="background:var(--ok)"></i><b>${mc.ok}</b> réussis</span><span><i class="dot" style="background:var(--ko)"></i><b>${mc.ko}</b> à revoir</span><span><b>${mc.n - mc.ok - mc.ko}</b> jamais faits</span></div>
-    <div class="cta" style="justify-content:flex-start"><a class="btn pri" href="#/qcm">Faire des QCM</a>${mc.ko ? `<a class="btn" href="#/qcm" id="goMKo">Revoir mes ${mc.ko} ratés</a>` : ''}</div></div>` : ''}
+    <div class="cta" style="justify-content:flex-start"><a class="btn pri" href="#/qcm">Faire des QCM</a>${mc.ko ? `<a class="btn" href="#/qcm" id="goMKo">${mc.ko > 1 ? `Revoir mes ${mc.ko} ratés` : 'Revoir mon QCM raté'}</a>` : ''}</div></div>` : ''}
    <div class="card tile"><h3>Dossiers cliniques</h3><div><span class="big">${dc.ok}</span> <span class="muted">/ ${dc.n} questions réussies</span></div>${barHTML(dc)}
     <div class="legend"><span><b>${CASES.filter(c => counts(caseIds(c)).ok + counts(caseIds(c)).ko > 0).length}</b> dossiers commencés sur ${CASES.length}</span></div>
     <div class="cta" style="justify-content:flex-start"><a class="btn pri" href="#/dossiers">Ouvrir les dossiers</a></div></div>
@@ -1916,7 +1916,7 @@ function fvKey(e) { if (e.key === 'Escape') fvClose(); }
 async function fvOpen(href, title) {
   fvClose(); fvPrev = document.activeElement;
   const o = document.createElement('div'); o.id = 'fv'; o.className = 'fv'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true'); o.setAttribute('aria-label', title || 'Fiche');
-  o.innerHTML = `<div class="fv-h"><button type="button" class="fv-x" aria-label="Fermer la fiche">✕</button><b>${esc(title || 'Fiche')}</b></div><div class="fv-b" id="fvB"><div class="spin" role="status" aria-label="Chargement"></div></div>`;
+  o.innerHTML = `<div class="fv-h"><button type="button" class="fv-x" aria-label="Fermer la fiche">✕</button><b>${esc(title || 'Fiche')}</b><span class="fv-z" hidden><button type="button" data-z="-1" aria-label="Réduire">−</button><button type="button" data-z="1" aria-label="Agrandir">+</button></span></div><div class="fv-b" id="fvB"><div class="spin" role="status" aria-label="Chargement"></div></div>`;
   document.body.appendChild(o); document.documentElement.classList.add('fv-on');
   o.querySelector('.fv-x').onclick = fvClose; document.addEventListener('keydown', fvKey); o.querySelector('.fv-x').focus({ preventScroll: true });
   const B = $('fvB');
@@ -1926,18 +1926,26 @@ async function fvOpen(href, title) {
     const res = await fetch(href); if (!res.ok) throw new Error('fiche');
     const doc = await L.getDocument({ data: new Uint8Array(await res.arrayBuffer()), isEvalSupported: false }).promise; if (!$('fv')) { doc.destroy(); return; }
     fvDoc = doc; B.innerHTML = ''; B.classList.add('pdf');
-    const W = Math.min(B.clientWidth - 16, 900), dpr = Math.min(window.devicePixelRatio || 1, 2.5);
-    const io = new IntersectionObserver(es => es.forEach(en => { if (!en.isIntersecting) return; io.unobserve(en.target); drawPg(en.target); }), { root: B, rootMargin: '600px 0px' });
+    const W = Math.min(B.clientWidth - 16, 900), dpr = Math.min(window.devicePixelRatio || 1, 2.5), ZS = [1, 1.5, 2, 3]; let zi = 0;
+    const io = new IntersectionObserver(es => es.forEach(en => { if (!en.isIntersecting) return; io.unobserve(en.target); drawPg(en.target); }), { root: B, rootMargin: '600px 600px' });
     async function drawPg(c) {
-      try { const pg = await doc.getPage(+c.dataset.p), v0 = pg.getViewport({ scale: 1 }), v = pg.getViewport({ scale: (W / v0.width) * dpr });
+      // netteté selon le zoom, sans dépasser la mémoire d'image d'un iPhone (≈ 12 millions de points par page)
+      try { const pg = await doc.getPage(+c.dataset.p), v0 = pg.getViewport({ scale: 1 }); let s = (W * ZS[zi] / v0.width) * dpr;
+        s = Math.min(s, Math.sqrt(12e6 / (v0.width * v0.height))); const v = pg.getViewport({ scale: s });
         c.width = Math.floor(v.width); c.height = Math.floor(v.height);
         await pg.render({ canvasContext: c.getContext('2d'), viewport: v }).promise; c.classList.add('ok'); } catch (e) { }
     }
     const p1 = await doc.getPage(1), r = p1.getViewport({ scale: 1 });
     for (let i = 1; i <= doc.numPages; i++) {
       const c = document.createElement('canvas'); c.className = 'fv-p'; c.dataset.p = i; c.setAttribute('aria-label', `Page ${i} sur ${doc.numPages}`);
-      c.style.aspectRatio = `${r.width} / ${r.height}`; c.style.maxWidth = W + 'px'; B.appendChild(c); io.observe(c);
+      c.style.aspectRatio = `${r.width} / ${r.height}`; c.style.width = W + 'px'; B.appendChild(c); io.observe(c);
     }
+    const zb = o.querySelector('.fv-z'); zb.hidden = false;
+    const zUp = () => { zb.children[0].disabled = zi === 0; zb.children[1].disabled = zi === ZS.length - 1; };
+    zUp(); zb.onclick = e => { const b = e.target.closest('[data-z]'); if (!b) return; const n = Math.max(0, Math.min(ZS.length - 1, zi + +b.dataset.z)); if (n === zi) return;
+      const cx = (B.scrollLeft + B.clientWidth / 2) / B.scrollWidth, cy = (B.scrollTop + B.clientHeight / 2) / B.scrollHeight; zi = n; zUp();
+      B.classList.toggle('zm', zi > 0); B.querySelectorAll('canvas').forEach(c => { c.style.width = (W * ZS[zi]) + 'px'; c.classList.remove('ok'); io.unobserve(c); io.observe(c); });
+      B.scrollLeft = cx * B.scrollWidth - B.clientWidth / 2; B.scrollTop = cy * B.scrollHeight - B.clientHeight / 2; };
   } catch (e) {
     if (!$('fv')) return;
     B.innerHTML = `<div class="card tile empty" style="margin:16px"><p style="margin:0">${navigator.onLine ? 'Cette fiche ne s\'affiche pas ici.' : 'Cette fiche n\'est pas encore enregistrée sur ce téléphone. Ouvre-la une fois avec du réseau : elle restera disponible ensuite.'}</p>${navigator.onLine ? `<div class="cta" style="justify-content:flex-start"><a class="btn pri" href="${esc(href)}" target="_blank" rel="noopener">Ouvrir la fiche</a></div>` : ''}</div>`;

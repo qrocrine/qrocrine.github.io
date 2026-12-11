@@ -584,6 +584,10 @@ html.fv-on,html.fv-on body{overflow:hidden}
 .inst-in{max-height:88dvh}
 /* Appli installée : sensation d'appli (pas de rebond de toute la page, pas de menu d'appui long sur les boutons) */
 @media (display-mode:standalone){html,body{overscroll-behavior-y:none}a,button,.btn,.tabbar,.nav,.mo,.chip,.tog{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}}
+.fv-z{flex:none;margin-left:auto;display:flex;gap:6px}.fv-z button{width:44px;height:44px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);font-size:22px;line-height:1;cursor:pointer}.fv-z button:disabled{opacity:.4}
+.fv-b.pdf.zm{align-items:flex-start}.fv-p{max-width:none}
+@media (max-width:700px){.hello{flex-wrap:wrap}.hello>div{flex:1 1 calc(100% - 72px)!important;min-width:0}.hello>.btn{flex:1}
+ body:has(.pn.sticky) .mact #mVal{display:none}}
 </style>
 </head>
 <body>
