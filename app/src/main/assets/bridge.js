@@ -7,6 +7,18 @@
   window.__qrA = true;
   window.QROCRINE_APP = 'android';
 
+  /* Dans l'appli, le site se sait « installé » (pas de carte « Installer l'appli », textes adaptés). */
+  try {
+    var mm = window.matchMedia && window.matchMedia.bind(window);
+    if (mm) window.matchMedia = function (q) {
+      if (/display-mode\s*:\s*(standalone|fullscreen)/.test(String(q))) {
+        var f = function () { };
+        return { matches: true, media: String(q), onchange: null, addEventListener: f, removeEventListener: f, addListener: f, removeListener: f, dispatchEvent: function () { return false; } };
+      }
+      return mm(q);
+    };
+  } catch (e) { }
+
   /* ── Couleurs des barres système : suivent le thème du site (clair, sombre, sépia, auto) ── */
   function hex(c) {
     var m = /rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)(?:[,\s/]+([\d.]+))?/.exec(c || '');
