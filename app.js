@@ -4,10 +4,7 @@ const DATA = window.QROCRINE_DATA || { cartes: [], dossiers: [] };
 const ALL_CARDS = DATA.cartes, ALL_CASES = DATA.dossiers, ALL_QCM = DATA.qcm || [], QCAS = DATA.qcmCas || [];
 let CARDS = ALL_CARDS, CASES = ALL_CASES, QCMS = ALL_QCM;
 const QIDS = new Set(ALL_QCM.map(q => q.id));
-// TEMPORAIRE (vérification) : ?qt=1 = essai local, sans serveur ni compte réel
-const QT = (() => { try { if (/[?&]qt=1/.test(location.search)) sessionStorage.setItem('qrocrine_qt', '1'); return sessionStorage.getItem('qrocrine_qt') === '1'; } catch (e) { return false; } })();
-const QN = (() => { try { const m = /[?&]qn=([^&#]*)/.exec(location.search); return m ? decodeURIComponent(m[1].replace(/\+/g, ' ')) : ''; } catch (e) { return ''; } })();
-const DEMO = QT || !CFG.SUPABASE_URL || !CFG.SUPABASE_ANON_KEY;
+const DEMO = !CFG.SUPABASE_URL || !CFG.SUPABASE_ANON_KEY;
 /* Notification e-mail des signalements (facultatif) : adresse d'un service de formulaire, par ex. https://formsubmit.co/ajax/<alias>.
    Laisser vide pour n'enregistrer les signalements que dans la base. Peut aussi être défini dans config.js (REPORT_EMAIL_ENDPOINT). */
 const REPORT_EMAIL_ENDPOINT = CFG.REPORT_EMAIL_ENDPOINT || '';
@@ -341,7 +338,7 @@ function vParcours(change) {
   });
 }
 const parcBadge = () => PARC ? `<a class="pbadge" href="#/parametres" title="Mon parcours, modifiable dans les Paramètres">${PARC_LAB[PARC]}</a>` : '';
-const displayName = () => QT && QN ? QN : user ? ((user.user_metadata && user.user_metadata.full_name) || user.name || (user.email || '').split('@')[0]) : '';
+const displayName = () => user ? ((user.user_metadata && user.user_metadata.full_name) || user.name || (user.email || '').split('@')[0]) : '';
 /* « Dr » devant le nom, sans doublon si le nom commence déjà par Dr, Docteur, Pr ou Professeur */
 const drName = () => { const n = displayName().trim(); return !n || /^(dr|docteur|doctor|pr|professeur|prof)\b\.?/i.test(n) ? n : 'Dr ' + n; };
 
