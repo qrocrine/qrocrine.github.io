@@ -64,31 +64,40 @@ const buzz = ok => { try { if (navigator.vibrate && !RM()) navigator.vibrate(ok 
 /* Effets sonores discrets, fabriqués sur l'appareil (aucun fichier, marche hors connexion) :
    clic mécanique sur un bouton, bref signal pour une bonne réponse, son sourd pour une mauvaise.
    Jamais avant un geste de l'utilisateur ; coupés dans Paramètres > Affichage > Effets sonores. */
-let sfxAC = null, sfxNz = null, sfxClk = null, sfxLast = 0;
+let sfxAC = null, sfxNz = null, sfxClk = null, sfxLast = 0, sfxUnl = false;
 const sfxOn = () => !!user && (local.get(uk('qrocrine_prefs'), {}) || {}).sfx !== false;
+/* Le contexte audio n'est créé et réveillé que pendant un geste (Safari, iPhone, Chrome l'exigent). Au premier geste,
+   un son vide d'un échantillon est joué tout de suite : c'est ce qui « déverrouille » l'audio sur iPhone et sur Safari. */
 function sfxCtx() { try { if (!sfxAC) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null; sfxAC = new AC(); }
-  if (sfxAC.state === 'suspended') sfxAC.resume().catch(() => { }); return sfxAC; } catch (e) { return null; } }
+  if (sfxAC.state !== 'running' && sfxAC.state !== 'closed') sfxAC.resume().catch(() => { });
+  if (!sfxUnl) { sfxUnl = true; const s = sfxAC.createBufferSource(); s.buffer = sfxAC.createBuffer(1, 1, sfxAC.sampleRate); s.connect(sfxAC.destination); s.start(0); }
+  return sfxAC; } catch (e) { return null; } }
+function sfxPlay(A, kind) {
+  try {
+    const t = A.currentTime + .01, out = A.createGain(); out.gain.value = .9; out.connect(A.destination);
+    const env = (g, peak, a, d) => { g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(.0001, t + a + d); };
+    if (kind === 'click') { // petit déclic : bruit très court filtré, sans hauteur de note
+      if (!sfxNz) { sfxNz = A.createBuffer(1, Math.floor(A.sampleRate * .025), A.sampleRate); const d = sfxNz.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+      const n = A.createBufferSource(), f = A.createBiquadFilter(), g = A.createGain(); n.buffer = sfxNz; f.type = 'bandpass'; f.frequency.value = 2400; f.Q.value = .9;
+      env(g, 1, .001, .025); n.connect(f); f.connect(g); g.connect(out); n.start(t); n.stop(t + .03);
+    } else if (kind === 'ok') { // bref signal électronique qui monte légèrement
+      const o = A.createOscillator(), g = A.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(880, t); o.frequency.exponentialRampToValueAtTime(1320, t + .07);
+      env(g, .42, .006, .14); o.connect(g); g.connect(out); o.start(t); o.stop(t + .17);
+    } else { // son sourd qui descend : distinct sans être agressif, assez haut pour sortir des haut-parleurs de téléphone
+      const o = A.createOscillator(), f = A.createBiquadFilter(), g = A.createGain(); o.type = 'square'; o.frequency.setValueAtTime(330, t); o.frequency.exponentialRampToValueAtTime(220, t + .14);
+      f.type = 'lowpass'; f.frequency.value = 1100; f.Q.value = 0; env(g, .30, .008, .17); o.connect(f); f.connect(g); g.connect(out); o.start(t); o.stop(t + .2);
+    }
+  } catch (e) { }
+}
 function sfx(kind) {
   if (kind !== 'click') { clearTimeout(sfxClk); sfxClk = null; }
   if (!sfxOn() || document.visibilityState === 'hidden') return;
   const now = Date.now(); if (kind === 'click' && now - sfxLast < 70) return; sfxLast = now;
   const A = sfxCtx(); if (!A) return;
-  try {
-    const t = A.currentTime + .005, out = A.createGain(); out.gain.value = .55; out.connect(A.destination);
-    const env = (g, peak, a, d) => { g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(.0001, t + a + d); };
-    if (kind === 'click') { // petit déclic : bruit très court filtré, sans hauteur de note
-      if (!sfxNz) { sfxNz = A.createBuffer(1, Math.floor(A.sampleRate * .03), A.sampleRate); const d = sfxNz.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
-      const n = A.createBufferSource(), f = A.createBiquadFilter(), g = A.createGain(); n.buffer = sfxNz; f.type = 'bandpass'; f.frequency.value = 3200; f.Q.value = 1.4;
-      env(g, .22, .001, .018); n.connect(f); f.connect(g); g.connect(out); n.start(t); n.stop(t + .03);
-    } else if (kind === 'ok') { // bref signal électronique qui monte légèrement
-      const o = A.createOscillator(), g = A.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(880, t); o.frequency.exponentialRampToValueAtTime(1180, t + .06);
-      env(g, .10, .006, .085); o.connect(g); g.connect(out); o.start(t); o.stop(t + .11);
-    } else { // son grave et sourd, qui descend : distinct sans être agressif
-      const o = A.createOscillator(), f = A.createBiquadFilter(), g = A.createGain(); o.type = 'square'; o.frequency.setValueAtTime(190, t); o.frequency.exponentialRampToValueAtTime(130, t + .12);
-      f.type = 'lowpass'; f.frequency.value = 650; env(g, .09, .008, .13); o.connect(f); f.connect(g); g.connect(out); o.start(t); o.stop(t + .16);
-    }
-  } catch (e) { }
+  if (A.state === 'running') sfxPlay(A, kind); else A.resume().then(() => { if (A.state === 'running') sfxPlay(A, kind); }).catch(() => { });
 }
+// premier contact avec l'écran ou le clavier : on prépare l'audio dans le geste lui-même
+['pointerdown', 'touchend', 'keydown'].forEach(ev => document.addEventListener(ev, () => { if (sfxOn() && (!sfxAC || sfxAC.state !== 'running')) sfxCtx(); }, { capture: true, passive: true }));
 document.addEventListener('click', e => { const el = e.target && e.target.closest && e.target.closest('button,.btn,.tabbar a,.mo,input[type=checkbox],input[type=radio],select,summary,.fiche,.figb');
   if (!el || el.disabled || !sfxOn()) return; sfxCtx(); clearTimeout(sfxClk); sfxClk = setTimeout(() => { sfxClk = null; sfx('click'); }, 0); }, true);
 const HDR = () => { const t = document.querySelector('.top'); return t ? t.getBoundingClientRect().height : 60; };
@@ -1739,7 +1748,7 @@ function vSettings() {
     : fsOk() && !isIOS() ? `<label class="sw" style="margin-top:0"><input type="checkbox" id="fsOn"${fsOn() ? ' checked' : ''}> <span>Masquer les barres du navigateur pendant la révision</span></label>`
     : isIOS() ? '<div class="muted sm">Sur iPhone, Safari ne permet pas le plein écran d\'une page. Installe l\'appli QROCrine (section Application, plus bas) : elle s\'ouvre en plein écran depuis son icône.</div>'
     : '<div class="muted sm">Ce navigateur ne permet pas le plein écran. Tu peux installer QROCrine comme une application depuis le menu du navigateur.</div>'}
-    <label class="sw" style="margin-top:10px"><input type="checkbox" id="sfxOn"${sfxOn() ? ' checked' : ''}> <span><b>Effets sonores</b><br><span class="muted">Petit déclic sur les boutons, bref signal pour une bonne réponse, son sourd pour une mauvaise. Volume faible ; sur iPhone, le bouton silence les coupe aussi.</span></span></label></div>
+    <label class="sw" style="margin-top:10px"><input type="checkbox" id="sfxOn"${sfxOn() ? ' checked' : ''}> <span><b>Effets sonores</b><br><span class="muted">Petit déclic sur les boutons, bref signal pour une bonne réponse, son sourd pour une mauvaise. Volume doux, réglé par le volume de l'appareil ; sur iPhone, le bouton silence les coupe aussi.</span></span></label></div>
    <div class="sect">Application</div><div class="card tile" id="instB">${instBlk()}</div>
    <div class="sect">Minuteur Pomodoro</div><div class="card tile">
     <label class="sw"><input type="checkbox" id="poOn"${poGet() ? ' checked' : ''}> <span><b>Travailler en Pomodoro</b><br><span class="muted">Des séances de travail entrecoupées de pauses, avec une pause plus longue toutes les ${PO.n} séances. Le minuteur reste en haut de l'écran et ne bloque jamais les questions.</span></span></label>
