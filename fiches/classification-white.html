@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Classification de White · QROCrine</title>
+<script>try{var r=JSON.parse(localStorage.getItem("qrocrine_read")||"{}");if(r.th==="light"||r.th==="dark"||r.th==="sepia")document.documentElement.setAttribute("data-theme",r.th);if(r.fs)document.documentElement.style.setProperty("--fz",r.fs);}catch(e){}</script>
+<style>
+:root{--bg:#fff8ee;--surface:#fff;--ink:#2b1a10;--muted:#6f5a48;--line:#ecdcc8;--brand:#8a4b1d;--head:#fdf0dc}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]):not([data-theme=sepia]){--bg:#141019;--surface:#1f1923;--ink:#f4ece3;--muted:#b3a495;--line:#3a2f2a;--brand:#f2b766;--head:#2a2226;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#141019;--surface:#1f1923;--ink:#f4ece3;--muted:#b3a495;--line:#3a2f2a;--brand:#f2b766;--head:#2a2226;color-scheme:dark}
+:root[data-theme=sepia]{--bg:#f3e9d2;--surface:#faf3e2;--ink:#3a2817;--muted:#6b563f;--line:#e0cfae;--brand:#7a4316;--head:#ece0c4}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Carlito,Calibri,"Segoe UI",system-ui,sans-serif;font-size:calc(17px*var(--fz,1));line-height:1.5;-webkit-text-size-adjust:100%}
+main{max-width:720px;margin:0 auto;padding:20px 16px 40px}
+h1{color:var(--brand);font-size:1.45em;margin:.2em 0 .6em}
+p{margin:0 0 1em}
+table{width:100%;border-collapse:collapse;background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid var(--line)}
+th{background:var(--head);font-weight:700}
+tr:last-child td{border-bottom:0}
+td:first-child,th:first-child{width:4.5em;font-weight:700;color:var(--brand)}
+.cap{font-style:italic;color:var(--muted);font-size:.92em;margin-top:.6em}
+.src{color:var(--muted);font-size:.85em;margin-top:1.6em}
+</style>
+</head>
+<body>
+<main>
+<h1>Classification de White</h1>
+<p>Nommée d'après Priscilla White (identifiée dans les années 1940). Distingue le diabète gestationnel (type A) et les formes prégestationnelles, dont la gravité repose sur l'ancienneté du diabète, l'âge d'apparition et les complications éventuelles.</p>
+<table>
+<thead><tr><th>Classe</th><th>Définition</th></tr></thead>
+<tbody>
+<tr><td>A</td><td>Diabète gestationnel — A1 : non insuliné / A2 : insuliné</td></tr>
+<tr><td>B</td><td>Début du diabète après 20 ans et durée &lt; 10 ans</td></tr>
+<tr><td>C</td><td>Début du diabète entre 10 et 19 ans ou durée &gt; 10 ans</td></tr>
+<tr><td>D</td><td>Début du diabète avant 10 ans ou durée &gt; 20 ans</td></tr>
+<tr><td>F</td><td>Néphropathie diabétique</td></tr>
+<tr><td>R</td><td>Rétinopathie proliférative</td></tr>
+<tr><td>RF</td><td>Rétinopathie et néphropathie</td></tr>
+<tr><td>H</td><td>Cardiopathie ischémique</td></tr>
+<tr><td>T</td><td>Transplantation rénale</td></tr>
+</tbody>
+</table>
+<p class="cap">Tableau 1 — Classification de White (d'après Monnier, tableau 21.1).</p>
+<p class="src">cours officiel (d'après Monnier, tableau 21.1)</p>
+</main>
+</body>
+</html>
