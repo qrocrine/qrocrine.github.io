@@ -4,7 +4,9 @@ const DATA = window.QROCRINE_DATA || { cartes: [], dossiers: [] };
 const ALL_CARDS = DATA.cartes, ALL_CASES = DATA.dossiers, ALL_QCM = DATA.qcm || [], QCAS = DATA.qcmCas || [];
 let CARDS = ALL_CARDS, CASES = ALL_CASES, QCMS = ALL_QCM;
 const QIDS = new Set(ALL_QCM.map(q => q.id));
-const DEMO = !CFG.SUPABASE_URL || !CFG.SUPABASE_ANON_KEY;
+// TEMPORAIRE (vérification) : ?qt=1 = essai local, sans serveur ni compte réel
+const QT = (() => { try { if (/[?&]qt=1/.test(location.search)) sessionStorage.setItem('qrocrine_qt', '1'); return sessionStorage.getItem('qrocrine_qt') === '1'; } catch (e) { return false; } })();
+const DEMO = QT || !CFG.SUPABASE_URL || !CFG.SUPABASE_ANON_KEY;
 /* Notification e-mail des signalements (facultatif) : adresse d'un service de formulaire, par ex. https://formsubmit.co/ajax/<alias>.
    Laisser vide pour n'enregistrer les signalements que dans la base. Peut aussi être défini dans config.js (REPORT_EMAIL_ENDPOINT). */
 const REPORT_EMAIL_ENDPOINT = CFG.REPORT_EMAIL_ENDPOINT || '';
