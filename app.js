@@ -731,7 +731,7 @@ function rnd(seed) { let s = seed; return () => { s = (s * 9301 + 49297) % 23328
 function build() {
   const q = norm(cs.q.trim());
   if (cs.retry) { list = cs.retry.map(id => CARDS.find(c => c.id === id)).filter(Boolean); if (cs.pos >= list.length) cs.pos = 0; return; }
-  list = selCards(cs).filter(c => !q || norm(c.q + ' ' + c.a.replace(/\*\*/g, '') + ' ' + c.cn).includes(q));
+  list = selCards(cs).filter(c => !q || norm(c.q + ' ' + c.a.replace(/\*\*/g, '') + ' ' + c.cn + ' ' + (c.tag || '')).includes(q));
   if (cs.shuffle) { const r = rnd(cs.seed); for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1));[list[i], list[j]] = [list[j], list[i]]; } }
   if (+cs.len > 0 && !q) {
     const S = Array.isArray(cs.ser) ? cs.ser.map(id => CARDS.find(c => c.id === id)).filter(Boolean) : [];
