@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">QROCrine</string>
+    <string name="exit_hint">Appuie encore sur Retour pour quitter QROCrine</string>
+    <string name="offline_title">Pas de connexion</string>
+    <string name="offline_text">QROCrine a besoin d\'internet pour sa toute première ouverture. Ensuite, tes révisions restent disponibles même sans réseau.</string>
+    <string name="offline_retry">Réessayer</string>
+    <string name="doc_loading">Ouverture…</string>
+    <string name="doc_offline">Ce document n\'est pas encore enregistré sur le téléphone. Connecte-toi à internet une première fois pour l\'ouvrir.</string>
+    <string name="doc_error">Impossible d\'ouvrir ce document.</string>
+    <string name="doc_share">Partager</string>
+    <string name="doc_open_with">Ouvrir avec une autre application</string>
+    <string name="doc_back">Retour</string>
+    <string name="no_app">Aucune application ne peut ouvrir ce lien.</string>
+    <string name="webview_title">Mise à jour conseillée</string>
+    <string name="webview_text">Le composant « Android System WebView » de ce téléphone est trop ancien : certaines pages de QROCrine risquent de mal s\'afficher. Mets-le à jour gratuitement depuis le Play Store, puis rouvre QROCrine.</string>
+    <string name="webview_update">Mettre à jour</string>
+    <string name="webview_later">Plus tard</string>
+    <string name="webview_missing">Ce téléphone n\'a pas le composant « Android System WebView », nécessaire à QROCrine. Installe-le ou active-le depuis le Play Store.</string>
+</resources>

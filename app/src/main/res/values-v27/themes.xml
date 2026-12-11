@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.QROCrine" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/qr_caramel</item>
+        <item name="colorPrimaryDark">@color/qr_bg</item>
+        <item name="colorAccent">@color/qr_caramel</item>
+        <item name="android:windowBackground">@color/qr_bg</item>
+        <item name="android:colorBackground">@color/qr_bg</item>
+        <item name="android:textColorPrimary">@color/qr_ink</item>
+        <item name="android:textColorSecondary">@color/qr_muted</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@color/qr_bg</item>
+        <item name="android:windowLightStatusBar">@bool/qr_light_bars</item>
+        <item name="android:windowLightNavigationBar">@bool/qr_light_bars</item>
+    </style>
+</resources>

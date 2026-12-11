@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="qr_cream">#FFF8EE</color>
+    <color name="qr_night">#141019</color>
+    <color name="qr_caramel">#C47A34</color>
+    <color name="qr_bg">#FFF8EE</color>
+    <color name="qr_surface">#FFFFFF</color>
+    <color name="qr_ink">#2A1A0E</color>
+    <color name="qr_muted">#7D6A59</color>
+    <color name="qr_line">#EFE1CF</color>
+</resources>

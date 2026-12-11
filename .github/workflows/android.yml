@@ -1,0 +1,145 @@
+name: Appli Android
+
+on:
+  push:
+    branches: [android]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: appli-android
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Construire
+        run: ./gradlew --no-daemon --stacktrace assembleDebug assembleRelease 2>&1 | tee build-log.txt; exit ${PIPESTATUS[0]}
+      - name: Vérifications Android (lint)
+        if: success()
+        continue-on-error: true
+        run: ./gradlew --no-daemon lintDebug 2>&1 | tail -40 > lint-summary.txt
+      - name: Liens site <-> appli (assetlinks)
+        if: always()
+        run: |
+          {
+            echo "== https://qrocrine.github.io/.well-known/assetlinks.json"
+            curl -s -i https://qrocrine.github.io/.well-known/assetlinks.json | head -40
+            echo; echo "== Google Digital Asset Links"
+            curl -s "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://qrocrine.github.io&relation=delegate_permission/common.handle_all_urls"
+          } > assetlinks-check.txt 2>&1
+      - name: Rassembler
+        if: always()
+        run: |
+          mkdir -p out
+          cp app/build/outputs/apk/debug/app-debug.apk out/ 2>/dev/null || true
+          cp app/build/outputs/apk/release/app-release-unsigned.apk out/ 2>/dev/null || true
+          cp build-log.txt assetlinks-check.txt out/ 2>/dev/null || true
+          cp lint-summary.txt out/ 2>/dev/null || true
+          cp app/build/reports/lint-results-debug.html out/ 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: build
+          path: out
+
+  test:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { api: 35, arch: x86_64, target: google_apis, mode: full }
+          - { api: 30, arch: x86_64, target: google_apis, mode: smoke }
+          - { api: 24, arch: x86, target: google_apis, mode: smoke }
+          - { api: 35, arch: x86_64, target: google_apis, mode: release }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: build
+          path: build
+      - name: Choisir l'APK
+        id: apk
+        run: |
+          if [ "${{ matrix.mode }}" = release ]; then f=dist/QROCrine.apk; else f=build/app-debug.apk; fi
+          if [ -f "$f" ]; then echo "file=$f" >> $GITHUB_OUTPUT; echo "run=true" >> $GITHUB_OUTPUT; else echo "run=false" >> $GITHUB_OUTPUT; fi
+      - name: Activer KVM
+        if: steps.apk.outputs.run == 'true'
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Outils de test
+        if: steps.apk.outputs.run == 'true'
+        run: pip install websocket-client pillow
+      - name: Émulateur Android ${{ matrix.api }} (${{ matrix.mode }})
+        if: steps.apk.outputs.run == 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          arch: ${{ matrix.arch }}
+          target: ${{ matrix.target }}
+          disable-animations: true
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
+          script: python3 ci/e2e.py out ${{ steps.apk.outputs.file }} ${{ matrix.mode }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-${{ matrix.api }}-${{ matrix.mode }}
+          path: out
+          if-no-files-found: ignore
+
+  publish:
+    needs: [build, test]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dl
+      - name: Publier les résultats sur la branche android-build
+        run: |
+          pip install pillow >/dev/null
+          mkdir -p pub/apk pub/tests
+          cp dl/build/*.apk pub/apk/ 2>/dev/null || true
+          cp dl/build/*.txt dl/build/*.html pub/ 2>/dev/null || true
+          for d in dl/test-*; do [ -d "$d" ] && cp -r "$d"/. pub/tests/ ; done
+          python3 - <<'EOF'
+          import glob, json, os
+          from PIL import Image
+          for f in glob.glob('pub/tests/*.png'):
+              im = Image.open(f).convert('RGB'); w = 540
+              if im.width > w: im = im.resize((w, round(im.height * w / im.width)))
+              im.save(f[:-4] + '.jpg', quality=82); os.remove(f)
+          for f in glob.glob('pub/tests/*logcat.txt'):
+              L = open(f, errors='replace').read().splitlines()
+              keep = [l for l in L if any(k in l for k in ('qrocrine', 'chromium', 'AndroidRuntime', 'FATAL', 'WebView', 'cr_', 'E/', 'W/'))]
+              open(f, 'w').write('\n'.join(keep[-4000:]))
+          R = []
+          for f in sorted(glob.glob('pub/tests/*results.json')): R += json.load(open(f))
+          ok = sum(r['ok'] for r in R)
+          with open('pub/RESULTATS.md', 'w') as o:
+              o.write('# Tests : %d / %d réussis\n\n| API | Mode | Test | OK | Détail |\n|---|---|---|---|---|\n' % (ok, len(R)))
+              for r in R:
+                  o.write('| %s | %s | %s | %s | %s |\n' % (r['api'], r['mode'], r['test'], 'oui' if r['ok'] else '**NON**', r['detail'].replace('|', '/').replace('\n', ' ')[:200]))
+          EOF
+          cd pub
+          echo "${GITHUB_SHA}" > COMMIT.txt
+          git init -q -b android-build
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Résultats de construction et de tests (${GITHUB_SHA::7})"
+          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" android-build
