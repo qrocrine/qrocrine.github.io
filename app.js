@@ -44,10 +44,82 @@ function fmt(t) {
   return o;
 }
 let tt; function toast(t, ms) { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => e.classList.remove('on'), ms || 2200); }
-const local = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } } };
+const local = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } syncMark(k); } };
 
 /* ───────── Backend : Supabase ou démo ───────── */
 let sb = null, user = null, progress = {}, authLinkErr = false;
+
+/* ───────── Progression partagée entre appareils (table user_state) ─────────
+   Objectif du jour, série de jours, révision espacée, journal des réponses (tableau de bord),
+   examens blancs et paliers. Copie locale d'abord ; envoi groupé toutes les 3 s au plus.
+   Sans la table user_state dans Supabase, tout reste local, sans message. */
+const SYNC_KEYS = ['qrocrine_goal', 'qrocrine_srs_on', 'qrocrine_srs', 'qrocrine_daily', 'qrocrine_log', 'qrocrine_exams', 'qrocrine_exam', 'qrocrine_exam_setup', 'qrocrine_milestones', 'qrocrine_plan', 'qrocrine_qdj'];
+let syncOff = false, syncQuiet = false, syncBusy = false, syncT = null, syncAt = 0;
+const smeta = () => 'qrocrine_smeta_' + user.id;
+const SRS_DONE = 8.64e15; // carte acquise en révision espacée (gardée pour ne pas revenir d'un autre appareil)
+const msort = L => L.map((x, i) => [x, i]).sort((a, b) => a[0].d < b[0].d ? -1 : a[0].d > b[0].d ? 1 : ((a[0].t || 0) - (b[0].t || 0)) || a[1] - b[1]).map(a => a[0]);
+const MERGE = {
+  qrocrine_daily: (a, b) => { const o = Object.assign({}, a); for (const d in b) o[d] = Math.max(o[d] || 0, b[d] || 0); return o; },
+  qrocrine_log: (a, b) => {
+    const cnt = L => { const m = new Map(); L.forEach(x => { const k = JSON.stringify(x); m.set(k, (m.get(k) || 0) + 1); }); return m; };
+    const A = cnt(a), B = cnt(b), out = []; for (const [k, n] of B) A.set(k, Math.max(A.get(k) || 0, n));
+    for (const [k, n] of A) for (let i = 0; i < n; i++) out.push(JSON.parse(k));
+    return msort(out).slice(-5000);
+  },
+  qrocrine_srs: (a, b) => { const o = Object.assign({}, a); for (const id in b) { const x = o[id], y = b[id]; if (!x || (y.u || 0) > (x.u || 0) || ((y.u || 0) === (x.u || 0) && y.due > x.due)) o[id] = y; } return o; },
+  qrocrine_exams: (a, b) => { const m = new Map(); a.concat(b).forEach(x => m.set(x.at, x)); return [...m.values()].sort((x, y) => x.at - y.at).slice(-100); },
+  qrocrine_milestones: (a, b) => { const o = Object.assign({}, a); for (const k in b) o[k] = [...new Set([...(o[k] || []), ...(b[k] || [])])]; return o; },
+};
+function syncMark(k) {
+  if (syncQuiet || DEMO || !user || !user.id) return;
+  const K = SYNC_KEYS.find(K => k === K + '_' + user.id); if (!K) return;
+  const M = local.get(smeta(), {}); M[K] = Object.assign({ e: 0 }, M[K], { t: Date.now(), dirty: true }); local.set(smeta(), M);
+  if (!syncT) syncT = setTimeout(() => { syncT = null; syncRun(false); }, 3000);
+}
+function syncReset(keys) { // remise à zéro voulue : elle l'emporte sur les autres appareils
+  if (DEMO || !user) return; const M = local.get(smeta(), {}), t = Date.now();
+  keys.forEach(K => { M[K] = { t, e: t, dirty: true }; }); local.set(smeta(), M); syncRun(false);
+}
+async function syncRun(all) {
+  if (DEMO || !user || !sb || syncOff || syncBusy || !navigator.onLine) return false;
+  const uid = user.id; let M = local.get(smeta(), {});
+  const ks = all ? SYNC_KEYS : SYNC_KEYS.filter(K => M[K] && M[K].dirty); if (!ks.length) return false;
+  syncBusy = true; let changed = false;
+  try {
+    const { data, error } = await sb.from('user_state').select('k,v').in('k', ks);
+    if (error) { if (/user_state|42P01|PGRST20|schema cache/i.test((error.code || '') + ' ' + (error.message || ''))) syncOff = true; return false; }
+    if (!user || user.id !== uid) return false;
+    if (all) syncAt = Date.now();
+    const rem = {}; (data || []).forEach(r => { rem[r.k] = r.v; });
+    M = local.get(smeta(), {}); const up = []; syncQuiet = true;
+    try {
+      for (const K of ks) {
+        const lk = K + '_' + uid, L = M[K] || { t: 0, e: 0 }, R = rem[K], lv = local.get(lk, null);
+        if (!R) { if (lv !== null) up.push({ user_id: uid, k: K, v: { v: lv, t: L.t || Date.now(), e: L.e || 0 } }); M[K] = { t: L.t || 0, e: L.e || 0, dirty: false }; continue; }
+        const le = L.e || 0, re = R.e || 0; let v;
+        if (le !== re) v = le > re ? lv : R.v;
+        else if (MERGE[K] && lv !== null && R.v !== null && R.v !== undefined) v = MERGE[K](lv, R.v);
+        else v = (L.t || 0) > (R.t || 0) ? lv : R.v;
+        if (v === undefined) v = null;
+        const env = { v, t: Math.max(L.t || 0, R.t || 0), e: Math.max(le, re) };
+        if (JSON.stringify(v) !== JSON.stringify(lv)) { local.set(lk, v); changed = true; }
+        if (JSON.stringify(v) !== JSON.stringify(R.v) || env.e !== re) up.push({ user_id: uid, k: K, v: env });
+        M[K] = { t: env.t, e: env.e, dirty: false };
+      }
+      local.set(smeta(), M);
+    } finally { syncQuiet = false; }
+    if (up.length) {
+      const r = await sb.from('user_state').upsert(up.map(x => Object.assign(x, { updated_at: new Date().toISOString() })));
+      if (r.error && user && user.id === uid) { const M2 = local.get(smeta(), {}); up.forEach(x => { M2[x.k] = Object.assign({}, M2[x.k], { dirty: true }); }); syncQuiet = true; local.set(smeta(), M2); syncQuiet = false; }
+    }
+  } catch (e) { } finally { syncBusy = false; }
+  return changed;
+}
+document.addEventListener('visibilitychange', async () => {
+  if (!user || DEMO) return;
+  if (document.visibilityState === 'hidden') { clearTimeout(syncT); syncT = null; syncRun(false); return; }
+  if (Date.now() - syncAt > 60000 && await syncRun(true) && /^#\/(accueil|stats)?$/.test(location.hash)) route();
+});
 const pkey = () => 'qrocrine_progress_' + (user ? user.id : 'anon');
 async function initBackend() {
   if (DEMO) { user = local.get('qrocrine_demo_user', null); return; }
@@ -71,6 +143,7 @@ async function loadProgress() {
   if (!user || DEMO || !sb || !navigator.onLine) return;
   try { const { data } = await sb.auth.getUser(); if (data && data.user && user && data.user.id === user.id) user = data.user; } catch (e) { }
   await flushQueue();
+  await syncRun(true);
   const all = {}; let from = 0;
   try {
     while (true) {
@@ -126,8 +199,8 @@ function streakDays() {
 function srsUpdate(id, v) {
   if (!srsOn()) return;
   const s = local.get(uk('qrocrine_srs'), {}), e = s[id], m = midnight();
-  if (v === 'ko') s[id] = { lvl: 0, due: m + SRS_GAPS[0] * DAY };
-  else if (v === 'ok' && e && e.due <= Date.now()) { const l = e.lvl + 1; if (l >= SRS_GAPS.length) delete s[id]; else s[id] = { lvl: l, due: m + SRS_GAPS[l] * DAY }; }
+  if (v === 'ko') s[id] = { lvl: 0, due: m + SRS_GAPS[0] * DAY, u: Date.now() };
+  else if (v === 'ok' && e && e.due <= Date.now()) { const l = e.lvl + 1; s[id] = l >= SRS_GAPS.length ? { lvl: l, due: SRS_DONE, u: Date.now() } : { lvl: l, due: m + SRS_GAPS[l] * DAY, u: Date.now() }; }
   local.set(uk('qrocrine_srs'), s);
 }
 function srsSeed() { const s = local.get(uk('qrocrine_srs'), {}), now = Date.now(); CARDS.concat(QCMS).forEach(c => { if (progress[c.id] === 'ko' && !s[c.id]) s[c.id] = { lvl: 0, due: now }; }); local.set(uk('qrocrine_srs'), s); }
@@ -882,7 +955,7 @@ function bindCm(root) {
 /* ───────── Journal, synchronisation hors ligne, favoris et notes ───────── */
 let notes = {};
 const nkey = () => uk('qrocrine_notes'), qkey = () => uk('qrocrine_queue');
-function logJ(k, ok) { const L = local.get(uk('qrocrine_log'), []); L.push({ d: today(), ok: !!ok, k }); if (L.length > 5000) L.splice(0, L.length - 5000); local.set(uk('qrocrine_log'), L); }
+function logJ(k, ok) { const L = local.get(uk('qrocrine_log'), []); L.push({ d: today(), ok: !!ok, k, t: Date.now() }); if (L.length > 5000) L.splice(0, L.length - 5000); local.set(uk('qrocrine_log'), L); }
 function enqueue(e) { const Q = local.get(qkey(), []), i = Q.findIndex(x => x.t === e.t && x.id === e.id); if (i >= 0) Q[i] = e; else Q.push(e); local.set(qkey(), Q); offUI(); }
 function pushOne(e) {
   if (e.t === 'p') return e.v ? sb.from('progress').upsert({ user_id: user.id, item_id: e.id, status: e.v, updated_at: e.at }) : sb.from('progress').delete().eq('user_id', user.id).eq('item_id', e.id);
@@ -916,7 +989,7 @@ function offUI() {
 window.addEventListener('offline', offUI);
 window.addEventListener('online', async () => {
   if (!DEMO && !sb) { try { await initBackend(); } catch (e) { } }
-  const had = local.get(qkey(), []).length; await flushQueue(); offUI(); if (had && user) toast('Connexion rétablie — progression synchronisée');
+  const had = local.get(qkey(), []).length; await flushQueue(); syncRun(false); offUI(); if (had && user) toast('Connexion rétablie — progression synchronisée');
 });
 
 /* Outils sous chaque question : favori, note personnelle, signalement */
@@ -1384,7 +1457,7 @@ function vProfile() {
   const ask = (w, t) => { what = w; $('confT').textContent = t; $('conf').classList.remove('hidden'); };
   $('rC').onclick = () => ask('c', 'Effacer ta progression sur les QROC ?'); $('rD').onclick = () => ask('d:', 'Effacer ta progression sur les dossiers ?');
   $('no').onclick = () => $('conf').classList.add('hidden');
-  $('yes').onclick = async () => { await resetProgress(what === 'c' ? 'c' : 'd:'); if (what === 'c') { local.set(uk('qrocrine_srs'), {}); local.set(uk('qrocrine_milestones'), {}); } toast('Progression effacée'); vProfile(); };
+  $('yes').onclick = async () => { await resetProgress(what === 'c' ? 'c' : 'd:'); if (what === 'c') { local.set(uk('qrocrine_srs'), {}); local.set(uk('qrocrine_milestones'), {}); syncReset(['qrocrine_srs', 'qrocrine_milestones']); } toast('Progression effacée'); vProfile(); };
   $('out').onclick = async () => { if (DEMO) { local.set('qrocrine_demo_user', null); user = null; } else { await sb.auth.signOut(); user = null; } local.set('qrocrine_last_user', null); progress = {}; notes = {}; PARC = null; CARDS = ALL_CARDS; CASES = ALL_CASES; buildKO(); go(''); };
 }
 function favList(ids) {
