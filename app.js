@@ -4,9 +4,7 @@ const DATA = window.QROCRINE_DATA || { cartes: [], dossiers: [] };
 const ALL_CARDS = DATA.cartes, ALL_CASES = DATA.dossiers, ALL_QCM = DATA.qcm || [], QCAS = DATA.qcmCas || [];
 let CARDS = ALL_CARDS, CASES = ALL_CASES, QCMS = ALL_QCM;
 const QIDS = new Set(ALL_QCM.map(q => q.id));
-try { if (/[?&]test=1\b/.test(location.search)) sessionStorage.setItem('qrocrine_test', '1'); } catch (e) { }
-const TEST = (() => { try { return sessionStorage.getItem('qrocrine_test') === '1'; } catch (e) { return false; } })();
-const DEMO = TEST || !CFG.SUPABASE_URL || !CFG.SUPABASE_ANON_KEY;
+const DEMO = !CFG.SUPABASE_URL || !CFG.SUPABASE_ANON_KEY;
 /* Notification e-mail des signalements (facultatif) : adresse d'un service de formulaire, par ex. https://formsubmit.co/ajax/<alias>.
    Laisser vide pour n'enregistrer les signalements que dans la base. Peut aussi être défini dans config.js (REPORT_EMAIL_ENDPOINT). */
 const REPORT_EMAIL_ENDPOINT = CFG.REPORT_EMAIL_ENDPOINT || '';
@@ -159,7 +157,7 @@ document.addEventListener('visibilitychange', async () => {
 });
 const pkey = () => 'qrocrine_progress_' + (user ? user.id : 'anon');
 async function initBackend() {
-  if (DEMO) { user = local.get('qrocrine_demo_user', null); if (TEST && !user) { user = { id: 'demo_test', email: 'test@exemple.fr', name: 'Test' }; local.set('qrocrine_demo_user', user); } return; }
+  if (DEMO) { user = local.get('qrocrine_demo_user', null); return; }
   const hs = location.hash + location.search, recov = /type=recovery/.test(hs), linkErr = /error_code=/.test(hs);
   const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
   sb = createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, { auth: { persistSession: true, detectSessionInUrl: true } });
@@ -179,7 +177,7 @@ async function loadProgress() { loadLocal(); await loadRemote(); }
 function loadLocal() {
   progress = user ? local.get(pkey(), {}) : {};
   notes = user ? local.get(nkey(), {}) : {};
-  ADMIN = !!user && (DEMO ? TEST : !!local.get(uk('qrocrine_admin'), false));
+  ADMIN = !!user && !DEMO && !!local.get(uk('qrocrine_admin'), false);
 }
 async function loadRemote() {
   if (user && !DEMO && sb && navigator.onLine) sb.rpc('is_admin').then(r => { if (r && !r.error) { ADMIN = !!r.data; local.set(uk('qrocrine_admin'), ADMIN); } }).catch(() => { });
