@@ -52,8 +52,8 @@ function fmt(t) {
 const RM = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const buzz = ok => { try { if (navigator.vibrate && !RM()) navigator.vibrate(ok ? 12 : [18, 70, 18]); } catch (e) { } };
 const HDR = () => { const t = document.querySelector('.top'); return t ? t.getBoundingClientRect().height : 60; };
-function reveal(el) { if (!el) return; const r = el.getBoundingClientRect(), bot = innerHeight - (innerWidth <= 700 ? 140 : 90);
-  if (r.top < HDR() + 8 || r.top > bot) window.scrollTo({ top: Math.max(0, scrollY + r.top - HDR() - 12), behavior: RM() ? 'auto' : 'smooth' }); }
+function reveal(el) { if (!el) return; const r = el.getBoundingClientRect(), bot = innerHeight * 0.6, at = Math.max(HDR() + 12, innerHeight * 0.3);
+  if (r.top < HDR() + 8 || r.top > bot) window.scrollTo({ top: Math.max(0, scrollY + r.top - at), behavior: RM() ? 'auto' : 'smooth' }); }
 function toStage(id) { const el = $(id); if (!el) return; const r = el.getBoundingClientRect(); if (r.top < HDR() + 4) window.scrollTo({ top: Math.max(0, scrollY + r.top - HDR() - 10), behavior: 'auto' }); }
 function swipe(stageId, fn) {
   let s = null;
@@ -1026,7 +1026,7 @@ function vCase(id) {
   });
   app.querySelectorAll('.q:not(.dq)').forEach(el => {
     const k = el.dataset.k, b = el.querySelector('.sh');
-    b.onclick = () => { el.classList.toggle('open'); b.textContent = el.classList.contains('open') ? 'Masquer' : 'Voir la réponse'; };
+    b.onclick = () => { el.classList.toggle('open'); const o = el.classList.contains('open'); b.textContent = o ? 'Masquer' : 'Voir la réponse'; if (o) reveal(el.querySelector('.ansd')); };
     el.querySelectorAll('.sb').forEach(s => s.onclick = () => {
       const v = s.classList.contains('ok') ? 'ok' : 'ko'; const nv = progress[k] === v ? null : v; setStatus(k, nv); if (nv) { bumpDaily(); logJ('d:' + c.th, nv === 'ok'); }
       el.classList.remove('r-ok', 'r-ko'); if (nv) el.classList.add('r-' + nv);
