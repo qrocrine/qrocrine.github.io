@@ -1,4 +1,5 @@
 /* QROCrine — application. */
+import { ORGANS, BADGES, TIER, pNew, pFix, pRecord, pBackfill, pMerge, pStats, bState, courseState, pEval, organOf } from './passeport.js?v=1';
 const CFG = window.QROCRINE_CONFIG || {};
 const DATA = window.QROCRINE_DATA || { cartes: [], dossiers: [] };
 const ALL_CARDS = DATA.cartes, ALL_CASES = DATA.dossiers, ALL_QCM = DATA.qcm || [], QCAS = DATA.qcmCas || [];
@@ -139,7 +140,7 @@ let sb = null, user = null, progress = {}, authLinkErr = false, ADMIN = false;
    Objectif du jour, série de jours, révision espacée, journal des réponses (tableau de bord),
    examens blancs et paliers. Copie locale d'abord ; envoi groupé toutes les 3 s au plus.
    Sans la table user_state dans Supabase, tout reste local, sans message. */
-const SYNC_KEYS = ['qrocrine_prefs', 'qrocrine_goal', 'qrocrine_srs_on', 'qrocrine_srs', 'qrocrine_daily', 'qrocrine_log', 'qrocrine_exams', 'qrocrine_exam', 'qrocrine_exam_setup', 'qrocrine_milestones', 'qrocrine_plan', 'qrocrine_qdj'];
+const SYNC_KEYS = ['qrocrine_prefs', 'qrocrine_goal', 'qrocrine_srs_on', 'qrocrine_srs', 'qrocrine_daily', 'qrocrine_log', 'qrocrine_exams', 'qrocrine_exam', 'qrocrine_exam_setup', 'qrocrine_milestones', 'qrocrine_plan', 'qrocrine_qdj', 'qrocrine_pass'];
 let syncOff = false, syncQuiet = false, syncBusy = false, syncT = null, syncAt = 0;
 const smeta = () => 'qrocrine_smeta_' + user.id;
 const SRS_DONE = 8.64e15; // carte acquise en révision espacée (gardée pour ne pas revenir d'un autre appareil)
@@ -154,6 +155,7 @@ const MERGE = {
   },
   qrocrine_srs: (a, b) => { const o = Object.assign({}, a); for (const id in b) { const x = o[id], y = b[id]; if (!x || (y.u || 0) > (x.u || 0) || ((y.u || 0) === (x.u || 0) && y.due > x.due)) o[id] = y; } return o; },
   qrocrine_exams: (a, b) => { const m = new Map(); a.concat(b).forEach(x => m.set(x.at, x)); return [...m.values()].sort((x, y) => x.at - y.at).slice(-100); },
+  qrocrine_pass: (a, b) => pMerge(a, b),
   qrocrine_milestones: (a, b) => { const o = Object.assign({}, a); for (const k in b) o[k] = [...new Set([...(o[k] || []), ...(b[k] || [])])]; return o; },
 };
 function syncMark(k) {
@@ -382,7 +384,7 @@ const displayName = () => user ? ((user.user_metadata && user.user_metadata.full
 const drName = () => { const n = displayName().trim(); return !n || /^(dr|docteur|doctor|pr|professeur|prof)\b\.?/i.test(n) ? n : 'Dr ' + n; };
 
 /* ───────── Routage ───────── */
-const AUTH_ROUTES = ['accueil', 'cartes', 'qcm', 'dossiers', 'dossier', 'profil', 'examen', 'stats', 'outils', 'signalements', 'parametres'];
+const AUTH_ROUTES = ['accueil', 'cartes', 'qcm', 'dossiers', 'dossier', 'profil', 'examen', 'stats', 'outils', 'signalements', 'parametres', 'passeport'];
 let lastR = '';
 function route() {
   const h = location.hash.replace(/^#\/?/, ''); const [r, arg] = h.split('/');
@@ -397,7 +399,7 @@ function route() {
   if (user && !PARC && AUTH_ROUTES.includes(r)) { toTop(); return vParcours(); }
   toTop();
   ({ '': vLanding, connexion: vLogin, inscription: vSignup, 'mot-de-passe': vForgot, 'nouveau-mdp': vNewPass,
-     accueil: vHome, cartes: vCards, dossiers: vCases, dossier: () => vCase(arg), profil: vProfile, examen: vExam, stats: vStats, outils: vTools, qcm: vQcm, signalements: vReports, parametres: vSettings }[r] || vLanding)();
+     accueil: vHome, cartes: vCards, dossiers: vCases, dossier: () => vCase(arg), profil: vProfile, examen: vExam, stats: vStats, outils: vTools, qcm: vQcm, signalements: vReports, parametres: vSettings, passeport: vPass }[r] || vLanding)();
   if (leave && user) leaveBar(leave);
   fvClose();
   if (!r || r === 'accueil') instAuto(); else { clearTimeout(instTo); instClose(); }
@@ -656,7 +658,7 @@ function bindQdj() {
   const box = $('qdj'); if (!box) return; const c = qdjPick();
   $('qdjShow').onclick = () => { const a = box.querySelector('.qdj-a'); a.hidden = !a.hidden; $('qdjShow').textContent = a.hidden ? 'Voir la réponse' : 'Masquer la réponse'; };
   const jg = v => { sfx(v === 'ok' ? 'ok' : 'ko'); const st = local.get(uk('qrocrine_qdj'), {}), first = !(st.d === algDate() && (!st.id || st.id === c.id));
-    setStatus(c.id, v); srsUpdate(c.id, v); if (first) { bumpDaily(); logJ(c.k, v === 'ok'); }
+    setStatus(c.id, v); srsUpdate(c.id, v); if (first) { bumpDaily(); logJ(c.k, v === 'ok'); pHit(c.id, v === 'ok'); }
     local.set(uk('qrocrine_qdj'), { d: algDate(), v, id: c.id }); $('qdjOk').classList.toggle('on', v === 'ok'); $('qdjKo').classList.toggle('on', v === 'ko'); toast(v === 'ok' ? 'Notée comme sue' : 'Ajoutée à tes cartes à revoir'); };
   $('qdjOk').onclick = () => jg('ok'); $('qdjKo').onclick = () => jg('ko');
   $('qdjCours').onclick = () => local.set('qrocrine_cards_state', Object.assign(local.get('qrocrine_cards_state', {}), { spe: c.m, year: String(c.y), cours: [c.k], star: 'all', status: 'all', pos: Math.max(0, CARDS.filter(x => x.k === c.k).findIndex(x => x.id === c.id)), retry: null, rlab: null, shuffle: false }));
@@ -782,7 +784,7 @@ function render() {
 function flip() { if (!list.length || done) return; open = !open; render(); if (open) reveal(document.querySelector('#stage .ans')); }
 function move(d) { if (!list.length || done) return; const n = cs.pos + d; if (n < 0 || n >= list.length) return; cs.pos = n; open = false; draft = ''; render(); toStage('stage'); }
 function judge(v) {
-  sfx(v === 'ok' ? 'ok' : 'ko'); const c = list[cs.pos]; setStatus(c.id, v); srsUpdate(c.id, v); bumpDaily(); logJ(c.k, v === 'ok'); sess[c.id] = v; open = false; draft = '';
+  sfx(v === 'ok' ? 'ok' : 'ko'); const c = list[cs.pos]; setStatus(c.id, v); srsUpdate(c.id, v); bumpDaily(); logJ(c.k, v === 'ok'); pHit(c.id, v === 'ok'); sess[c.id] = v; open = false; draft = '';
   const ms = v === 'ok' && milestone(c);
   okRun = v === 'ok' ? okRun + 1 : 0; if (!ms && okRun && okRun % 10 === 0) toast(CHEERS(okRun), 3800);
   if (cs.retry) { if (cs.pos < list.length - 1) cs.pos++; else done = true; }
@@ -968,7 +970,7 @@ function mCanVal() { const c = !mdone && mlist[mst.pos]; return !!(c && c.o.leng
 function mToggle(i) { if (mval) return; const c = mlist[mst.pos]; if (!c || !c.o.length || i >= c.o.length) return; if (c.t === 'qcs') { const was = msel.has(i); msel = new Set(was ? [] : [i]); } else if (msel.has(i)) msel.delete(i); else msel.add(i); mRender(); }
 function mRecord(c, v) {
   setStatus(c.id, v); srsUpdate(c.id, v);
-  if (!(c.id in msess)) { bumpDaily(); logJ(c.k, v === 'ok'); mstreak = v === 'ok' ? mstreak + 1 : 0; mbest = Math.max(mbest, mstreak); }
+  if (!(c.id in msess)) { bumpDaily(); logJ(c.k, v === 'ok'); pHit(c.id, v === 'ok'); mstreak = v === 'ok' ? mstreak + 1 : 0; mbest = Math.max(mbest, mstreak); }
   msess[c.id] = v;
 }
 function mValidate() {
@@ -1088,7 +1090,7 @@ function vCase(id) {
       bs.forEach((b, x) => { const on = sel.has(x), g = q.c.includes(x), cl = on && g ? 'good' : on ? 'bad' : g ? 'miss' : 'dim'; b.classList.remove('sel'); b.classList.add(cl); b.disabled = true;
         b.insertAdjacentHTML('beforeend', `<span class="mk">${on && g ? '✓' : on ? '✗' : g ? 'à cocher' : ''}</span>`); });
       vd.innerHTML = ok ? '<span class="mtick">✓</span> Juste' : 'Pas tout à fait : la correction est en dessous.'; vd.className = 'dverd ' + (ok ? 'ok' : 'ko');
-      v.hidden = true; rd.hidden = false; el.classList.add('open'); setStatus(k, ok ? 'ok' : 'ko'); bumpDaily(); logJ('d:' + c.th, ok); buzz(ok);
+      v.hidden = true; rd.hidden = false; el.classList.add('open'); setStatus(k, ok ? 'ok' : 'ko'); bumpDaily(); logJ('d:' + c.th, ok); pHit(k, ok); buzz(ok);
       el.classList.remove('r-ok', 'r-ko'); el.classList.add('r-' + (ok ? 'ok' : 'ko')); };
     rd.onclick = () => { sel = new Set(); bs.forEach(b => { b.className = 'mo'; b.disabled = false; const m = b.querySelector('.mk'); if (m) m.remove(); }); vd.textContent = ''; vd.className = 'dverd'; v.hidden = false; rd.hidden = true; el.classList.remove('open'); sync(); };
   });
@@ -1096,7 +1098,7 @@ function vCase(id) {
     const k = el.dataset.k, b = el.querySelector('.sh');
     b.onclick = () => { el.classList.toggle('open'); const o = el.classList.contains('open'); b.textContent = o ? 'Masquer' : 'Voir la réponse'; if (o) reveal(el.querySelector('.ansd')); };
     el.querySelectorAll('.sb').forEach(s => s.onclick = () => {
-      const v = s.classList.contains('ok') ? 'ok' : 'ko'; const nv = progress[k] === v ? null : v; setStatus(k, nv); if (nv) { bumpDaily(); logJ('d:' + c.th, nv === 'ok'); }
+      const v = s.classList.contains('ok') ? 'ok' : 'ko', was = progress[k]; const nv = progress[k] === v ? null : v; setStatus(k, nv); if (nv) { bumpDaily(); logJ('d:' + c.th, nv === 'ok'); if (!was) pHit(k, nv === 'ok'); }
       el.classList.remove('r-ok', 'r-ko'); if (nv) el.classList.add('r-' + nv);
       el.querySelector('.sb.ok').classList.toggle('on', nv === 'ok'); el.querySelector('.sb.ko').classList.toggle('on', nv === 'ko');
     });
@@ -1297,6 +1299,128 @@ function readiness(m) { let w = 0, s = 0; CARDS.forEach(c => { if (c.m !== m) re
 const rLab = p => p >= 85 ? 'Prêt' : p >= 70 ? 'Solide' : p >= 40 ? 'En progression' : 'À construire';
 const gauge = p => `<svg class="gg" viewBox="0 0 120 66" aria-hidden="true"><path d="M10 60 A50 50 0 0 1 110 60" class="gg-b" pathLength="100"/><path d="M10 60 A50 50 0 0 1 110 60" class="gg-f" pathLength="100" stroke-dasharray="${Math.max(0.01, p).toFixed(1)} 100"/></svg>`;
 let stSort = 'prog';
+/* ───────── Badges : « Mon parcours » (règles et calculs dans passeport.js) ───────── */
+const PK = () => uk('qrocrine_pass');
+const isQ = id => QIDS.has(id);
+let pAllC = null, pSeen = null, pnQ = [], pnT = null;
+function pCourses(all) {
+  const by = new Map(), add = (o, kind) => { let C = by.get(o.k); if (!C) by.set(o.k, C = { k: o.k, name: o.cn, m: o.m, y: o.y, ci: o.ci, org: organOf(o.m, o.cn), cards: [], qcms: [] }); C[kind].push(o.id); };
+  (all ? ALL_CARDS : CARDS).forEach(c => add(c, 'cards')); (all ? ALL_QCM : QCMS).forEach(c => add(c, 'qcms'));
+  return [...by.values()].filter(C => C.name).sort((a, b) => ordK(a) - ordK(b));
+}
+const pAll = () => pAllC || (pAllC = pCourses(true));
+function pGet() {
+  const raw = local.get(PK(), null), P = pFix(raw), D = local.get(uk('qrocrine_daily'), {}) || {};
+  const days = Object.keys(D).filter(d => D[d] > 0).concat((local.get(uk('qrocrine_log'), []) || []).map(x => x && x.d));
+  const cids = {}; ALL_CASES.forEach(c => { cids[c.id] = caseIds(c); });
+  if (pBackfill(P, progress, days, cids) || !raw) local.set(PK(), P);
+  return P;
+}
+/* évaluation sans notification : badges déjà mérités avant leur arrivée, ou venus d'un autre appareil */
+function pQuiet() { if (!user) return null; const P = pGet(); if (pEval(P, isQ, pAll(), progress, Date.now()).length) local.set(PK(), P); pSeen = user.id; return P; }
+/* une réponse validée (QROC, QCM, question de dossier, examen blanc) */
+function pHit(id, ok) {
+  if (!user) return;
+  try {
+    if (pSeen !== user.id) pQuiet();
+    const P = pGet(); pRecord(P, id, ok, today());
+    if (id.startsWith('d:')) { const cid = id.split(':')[1], c = ALL_CASES.find(x => x.id === cid); if (c && caseIds(c).every(k => progress[k] === 'ok' || progress[k] === 'ko')) P.cs[cid] = 1; }
+    const fresh = pEval(P, isQ, pAll(), progress, Date.now());
+    local.set(PK(), P); fresh.forEach(pNotify);
+  } catch (e) { }
+}
+function pDef(id) {
+  if (id.startsWith('c:')) { const C = pAll().find(x => 'c:' + x.k === id), o = ORGANS.find(x => x[0] === (C ? C.org : 'meta'));
+    return { id, name: C ? C.name : 'Cours', tier: 'Cours terminé', t: 'o', ic: C ? C.org : 'meta', gc: o[2] }; }
+  const B = BADGES.find(x => x.id === id) || BADGES[0];
+  return { id, name: B.name || B.fam, tier: TIER[B.t], t: B.t, ic: B.ic };
+}
+const GLY = {
+  pers: '<path d="M3 19.5h6v-5h6v-5h6"/><path d="M3 19.5h18"/>',
+  reg: '<rect x="4" y="5.5" width="16" height="14" rx="2"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4M8 14.5h.01M12 14.5h.01M16 14.5h.01"/>',
+  ret: '<path d="M9 5.5L4 10.5l5 5"/><path d="M4 10.5h10a5 5 0 0 1 0 10h-3"/>',
+  mai: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/>',
+  rev: '<path d="M4 17l5-5 3.5 3.5L19 9"/><path d="M14 9h5v5"/>',
+  dos: '<rect x="6" y="5" width="12" height="16" rx="1.5"/><path d="M9.5 3.5h5v3h-5zM9 12h6M9 16h4"/>',
+  hypo: '<path d="M12 3v6"/><circle cx="12" cy="14" r="4.5"/><path d="M7.5 8.5c2.5-1.5 6.5-1.5 9 0"/>',
+  thyr: '<ellipse cx="8.5" cy="12" rx="3.5" ry="6.5"/><ellipse cx="15.5" cy="12" rx="3.5" ry="6.5"/>',
+  para: '<circle cx="7" cy="7" r="2.3"/><circle cx="17" cy="7" r="2.3"/><circle cx="7" cy="17" r="2.3"/><circle cx="17" cy="17" r="2.3"/>',
+  surr: '<path d="M12 21c-4 0-6-3-6-6.5S8.5 8.5 12 8.5s6 2.5 6 6-2 6.5-6 6.5z"/><path d="M7.5 9L12 4l4.5 5"/>',
+  panc: '<path d="M3.5 14.5c2-3 6-4.5 10-4 3 .3 5.5-1 7-2.5.5 2-.5 5-3.5 6.5-4 2-9 2-13.5 0z"/>',
+  gona: '<ellipse cx="6.5" cy="13" rx="3.5" ry="2.5"/><ellipse cx="17.5" cy="13" rx="3.5" ry="2.5"/><path d="M10 13c1-4 3-4 4 0"/>',
+  meta: '<path d="M3 9c5-3 13-4 18-2-.5 6-5 11-10.5 11C7 18 4 13.5 3 9z"/>',
+};
+const TC = { b: ['#b27c4f', '#8a5a33'], a: ['#97a3af', '#66727e'], o: ['#c9a24a', '#94721f'] };
+function medal(b, on, sz) {
+  const c = TC[b.t] || TC.b, g = on ? (b.gc || c[1]) : 'currentColor';
+  return `<svg class="md${on ? ' on' : ''}" width="${sz}" height="${sz}" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><circle cx="24" cy="24" r="21.5" fill="${on ? c[0] : 'none'}" fill-opacity="${on ? '.14' : '0'}" stroke="${on ? c[0] : 'currentColor'}" stroke-width="2.4"${on ? '' : ' stroke-dasharray="3 3.2"'}/>
+   <circle cx="24" cy="24" r="17" fill="none" stroke="${on ? c[0] : 'currentColor'}" stroke-opacity=".45" stroke-width="1"/><g transform="translate(12 12)" fill="none" stroke="${g}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${GLY[b.ic] || ''}</g></svg>`;
+}
+function pNotify(id) { pnQ.push(id); if (pnQ.length > 4) pnQ.splice(0, pnQ.length - 4); if (!pnT) pnNext(); }
+function pnNext() {
+  let el = $('bdgN'); const id = pnQ.shift();
+  if (!id) { pnT = null; if (el) el.classList.remove('on'); return; }
+  if (!el) { el = document.createElement('div'); el.id = 'bdgN'; el.className = 'bdgN'; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite'); document.body.appendChild(el); }
+  const b = pDef(id);
+  el.innerHTML = `${medal(b, true, 34)}<a class="bdgN-t" href="#/passeport"><b>Badge obtenu</b><span>${esc(b.name)} · ${esc(b.tier)}</span></a><button type="button" class="bdgN-x" aria-label="Fermer">✕</button>`;
+  el.querySelector('.bdgN-x').onclick = () => { clearTimeout(pnT); pnT = null; pnQ = []; el.classList.remove('on'); };
+  el.classList.add('on'); clearTimeout(pnT); pnT = setTimeout(pnNext, 2000);
+}
+const fdate = t => { try { return new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) { return ''; } };
+function bodyMap(op, sel) {
+  const g = (o, inner, lab) => { const O = ORGANS.find(x => x[0] === o); return `<g class="gl${sel === o ? ' sel' : ''}" data-o="${o}" role="button" tabindex="0" aria-label="${esc(O[1])} : ${lab}" style="--oc:${O[2]}" fill="${O[2]}" fill-opacity="${op[o].toFixed(2)}" stroke="${O[2]}">${inner}</g>`; };
+  const L = o => op['l_' + o];
+  return `<svg class="pm-b" viewBox="0 0 200 290" role="group" aria-label="Carte des glandes">
+   <g class="bd" fill="none" stroke="currentColor" stroke-width="1.2"><ellipse cx="100" cy="38" rx="23" ry="27"/>
+    <path d="M89 63v13c-16 2-31 8-38 18-5 8-5 30-1 62 3 26 7 52 10 78l3 26h74l3-26c3-26 7-52 10-78 4-32 4-54-1-62-7-10-22-16-38-18V63"/>
+    <ellipse cx="80" cy="200" rx="8" ry="13"/><ellipse cx="120" cy="200" rx="8" ry="13"/></g>
+   ${g('hypo', '<path d="M100 32v9" fill="none"/><circle cx="100" cy="46" r="5"/><circle cx="100" cy="44" r="14" fill="transparent" stroke="none"/>', L('hypo'))}
+   ${g('thyr', '<ellipse cx="94.5" cy="91" rx="5" ry="9"/><ellipse cx="105.5" cy="91" rx="5" ry="9"/><rect x="85" y="78" width="30" height="26" fill="transparent" stroke="none"/>', L('thyr'))}
+   ${g('para', '<circle cx="86.5" cy="84" r="2.6"/><circle cx="113.5" cy="84" r="2.6"/><circle cx="86.5" cy="98" r="2.6"/><circle cx="113.5" cy="98" r="2.6"/>', L('para'))}
+   ${g('meta', '<path d="M54 132c14-6 36-8 50-4-1 13-12 24-28 25-10 0-17-9-22-21z"/>', L('meta'))}
+   ${g('panc', '<path d="M96 168c6-5 16-7 26-6 6 .5 11-1 14-3 1 4-1 8-6 10-9 3-23 3-34-1z"/>', L('panc'))}
+   ${g('surr', '<path d="M72 189l8-9 8 9z"/><path d="M112 189l8-9 8 9z"/>', L('surr'))}
+   ${g('gona', '<ellipse cx="86" cy="252" rx="7" ry="4.5"/><ellipse cx="114" cy="252" rx="7" ry="4.5"/><rect x="74" y="242" width="52" height="20" fill="transparent" stroke="none"/>', L('gona'))}
+  </svg>`;
+}
+function pRevise(C) {
+  if (C.cards.length) { local.set('qrocrine_cards_state', Object.assign(local.get('qrocrine_cards_state', {}), { spe: C.m, year: String(C.y), cours: [C.k], star: 'all', status: 'all', pos: 0, retry: null })); return go('cartes'); }
+  local.set('qrocrine_qcm_state', Object.assign(local.get('qrocrine_qcm_state', {}), { spe: C.m, year: String(C.y), cours: [C.k], star: 'all', status: 'all', kind: 'all', pos: 0, retry: null })); go('qcm');
+}
+let pSel = null;
+function vPass() {
+  const P = pQuiet() || pNew(), S = pStats(P, isQ);
+  const shown = pCourses(false), sk = new Set(shown.map(C => C.k));
+  pAll().forEach(C => { if (!sk.has(C.k) && P.b['c:' + C.k]) shown.push(C); });
+  const cst = new Map(shown.map(C => [C.k, courseState(C, progress)]));
+  const per = {}; ORGANS.forEach(([o]) => { const cs = shown.filter(C => C.org === o); per[o] = { cs, done: cs.filter(C => P.b['c:' + C.k]).length, pc: cs.length ? cs.reduce((s, C) => s + (P.b['c:' + C.k] ? 1 : cst.get(C.k).pc), 0) / cs.length : 0 }; });
+  const orgs = ORGANS.filter(([o]) => per[o].cs.length);
+  if (!pSel || !per[pSel] || !per[pSel].cs.length) pSel = (orgs.slice().sort((a, b) => per[b[0]].pc - per[a[0]].pc)[0] || ORGANS[0])[0];
+  const op = {}; ORGANS.forEach(([o]) => { op[o] = per[o].cs.length ? .1 + .85 * per[o].pc : .05; op['l_' + o] = `${per[o].done} cours terminé${per[o].done > 1 ? 's' : ''} sur ${per[o].cs.length}`; });
+  const nb = BADGES.filter(B => P.b[B.id]).length, nc = shown.filter(C => P.b['c:' + C.k]).length;
+  const fams = [...new Set(BADGES.map(B => B.fam))];
+  const item = B => { const on = !!P.b[B.id], st = bState(B, S), d = pDef(B.id);
+    return `<div class="bdg${on ? ' on' : ''}">${medal(d, on, 46)}<div class="bdg-t"><b>${esc(d.name)}</b> <span class="bdg-r t-${B.t}">${d.tier}</span><div class="muted sm">${esc(B.txt)}</div>
+     ${on ? `<div class="sm bdg-d">Obtenu le ${fdate(P.b[B.id].at)}</div>` : `<div class="pbar" aria-hidden="true"><i style="width:${Math.round(100 * st.cur / st.max)}%"></i></div><div class="muted sm">${esc(st.lab)}</div>`}</div></div>`; };
+  app.innerHTML = `<a href="#/profil" class="back">← Profil</a><h2>Mon parcours</h2>
+   <p class="muted" style="margin-top:-4px">${nb} badge${nb > 1 ? 's' : ''} sur ${BADGES.length} · ${nc} cours terminé${nc > 1 ? 's' : ''} sur ${shown.length}</p>
+   <div class="card tile pmap"><div class="pm-w">${bodyMap(op, pSel)}<div class="pm-c" role="group" aria-label="Organes">${orgs.map(([o, n, c]) => `<button type="button" class="pm-o${o === pSel ? ' on' : ''}" data-o="${o}" style="--oc:${c}" aria-pressed="${o === pSel}"><i></i>${esc(n)}<span>${per[o].done}/${per[o].cs.length}</span></button>`).join('')}</div></div>
+    <div id="pmD"></div><p class="muted sm" style="margin:10px 0 0">Chaque glande se colore à mesure que tu avances dans ses cours. Un cours est terminé quand toutes ses QROC sont vues et au moins 70 % de ses QCM réussis.</p></div>
+   <div class="sect">Badges</div>${fams.map(f => `<div class="card tile bfam"><div class="bfam-h">${esc(f)}</div><div class="bgrid">${BADGES.filter(B => B.fam === f).map(item).join('')}</div></div>`).join('')}
+   <p class="muted sm" style="margin-top:14px">Tes badges sont gardés sur cet appareil${DEMO ? '' : ' et avec ton compte'}. Un badge obtenu ne se perd jamais, même si tu remets ta progression à zéro. Chaque question n'est comptée qu'une fois ; la maîtrise se calcule sur ton premier essai.</p>`;
+  const detail = () => { const O = ORGANS.find(x => x[0] === pSel), cs = per[pSel].cs;
+    $('pmD').innerHTML = `<div class="pm-h" style="--oc:${O[2]}">${esc(O[1])} · ${per[pSel].done} cours terminé${per[pSel].done > 1 ? 's' : ''} sur ${cs.length}</div><div class="pm-l">${cs.map(C => { const on = !!P.b['c:' + C.k], s = cst.get(C.k);
+      return `<div class="pmc${on ? ' on' : ''}">${medal(pDef('c:' + C.k), on, 34)}<div class="pmc-t"><b>${esc(C.name)}</b><div class="muted sm">${MODS[C.m][0]} · ${YR(C.y)}${on ? ` · terminé le ${fdate(P.b['c:' + C.k].at)}` : ''}</div>${on ? '' : `<div class="pbar" aria-hidden="true"><i style="width:${Math.round(100 * s.pc)}%;background:${O[2]}"></i></div><div class="muted sm">${esc(s.lab)}</div>`}</div><button type="button" class="btn pmc-g" data-k="${esc(C.k)}">Réviser</button></div>`; }).join('')}</div>`;
+    $('pmD').querySelectorAll('.pmc-g').forEach(b => b.onclick = () => pRevise(shown.find(C => C.k === b.dataset.k))); };
+  const pick = o => { if (!per[o] || !per[o].cs.length) return; pSel = o;
+    app.querySelectorAll('.gl').forEach(x => x.classList.toggle('sel', x.dataset.o === o));
+    app.querySelectorAll('.pm-o').forEach(x => { x.classList.toggle('on', x.dataset.o === o); x.setAttribute('aria-pressed', x.dataset.o === o); }); detail(); };
+  app.querySelectorAll('.gl').forEach(x => { x.onclick = () => pick(x.dataset.o); x.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(x.dataset.o); } }; });
+  app.querySelectorAll('.pm-o').forEach(x => x.onclick = () => pick(x.dataset.o));
+  detail();
+  if (!RM()) { const gs = [...app.querySelectorAll('.gl')]; gs.forEach(x => { x.dataset.f = x.getAttribute('fill-opacity'); x.setAttribute('fill-opacity', '.05'); });
+    requestAnimationFrame(() => requestAnimationFrame(() => gs.forEach(x => x.setAttribute('fill-opacity', x.dataset.f)))); }
+}
 function vStats() {
   const L = local.get(uk('qrocrine_log'), []), H = local.get(uk('qrocrine_exams'), []);
   const ready = Object.keys(MODS).filter(m => CARDS.some(c => c.m === m)).map(m => { const p = readiness(m); return `<div class="card tile rdy" style="--c:${MODS[m][1]}"><h3 style="color:var(--c)">${MODS[m][0]}</h3><div class="ggw">${gauge(p)}<div class="gg-t"><b>${Math.round(p)} %</b><span>${rLab(p)}</span></div></div><div class="muted" style="font-size:calc(13.5px*var(--fz,1));text-align:center">Pondéré par la priorité : ★★★ compte triple, ★★ double.</div></div>`; }).join('');
@@ -1533,7 +1657,7 @@ function exFinish(E, auto) {
 function exMark(E, k, v) {
   const prev = E.marks[k];
   if (prev === v) { delete E.marks[k]; setStatus(k, null); }
-  else { E.marks[k] = v; setStatus(k, v); if (!k.startsWith('d:')) srsUpdate(k, v); if (!prev) bumpDaily();
+  else { E.marks[k] = v; setStatus(k, v); if (!k.startsWith('d:')) srsUpdate(k, v); if (!prev) { bumpDaily(); pHit(k, v === 'ok'); }
     const c = k.startsWith('d:') ? CASES.find(x => x.id === k.split(':')[1]) : (CARDS.find(x => x.id === k) || QCMS.find(x => x.id === k)); if (c) logJ(k.startsWith('d:') ? 'd:' + c.th : c.k, v === 'ok'); }
   local.set(exKey(), E);
 }
@@ -1624,7 +1748,7 @@ function vProfile() {
   app.innerHTML = `<h2>Mon profil</h2><div class="card tile">
    <div><b>${esc(drName())}</b><div class="muted">${esc(user.email || '')}</div></div>
    <div class="legend"><span><b>${cc.ok}</b> QROC sues</span><span><b>${cc.ko}</b> à revoir</span><span><b>${dc.ok}</b> questions de dossiers réussies</span></div>
-   <div class="cta" style="justify-content:flex-start"><a class="btn pri" href="#/parametres">Paramètres</a><a class="btn" href="#/stats">Tableau de bord</a><a class="btn" href="#/examen">Examen blanc</a></div></div>
+   <div class="cta" style="justify-content:flex-start"><a class="btn pri" href="#/parametres">Paramètres</a><a class="btn" href="#/passeport">Mon parcours · badges</a><a class="btn" href="#/stats">Tableau de bord</a><a class="btn" href="#/examen">Examen blanc</a></div></div>
    <div class="sect">Planning jusqu'à l'examen</div><div class="card tile">
    <label class="sw"><input type="checkbox" id="plOn"${P.on ? ' checked' : ''}> <span><b>Activer mon planning</b><br><span class="muted">Indique la date de ton examen : le site répartit les cours qui restent à travailler jour par jour, et garde les 7 derniers jours pour la révision globale.</span></span></label>
    <div id="plF"${P.on ? '' : ' hidden'}>
