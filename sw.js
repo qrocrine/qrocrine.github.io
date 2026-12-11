@@ -4,12 +4,12 @@
    si les questions ont changé, la page propose « Actualiser ».
    Fiches : réseau d'abord, copie locale hors connexion. Polices, images et bibliothèque Supabase : copie locale d'abord.
    Appli installée : les fiches et figures citées dans data.js sont gardées sur l'appareil (« warm »), pour réviser sans connexion. Les appels à la base Supabase ne passent jamais par le cache. */
-const CACHE = 'qrocrine-v10';
+const CACHE = 'qrocrine-v11';
 // Fichiers qui changent rarement (fiches, figures, polices, bibliothèques) : cache durable, gardé d'une version du site à l'autre,
 // pour ne pas tout retélécharger à chaque mise à jour.
 const FILES = 'qrocrine-files-v1';
 const FONTS = ['carlito-greek-400-normal', 'carlito-greek-400-italic', 'carlito-greek-700-normal', 'carlito-latin-400-italic', 'carlito-latin-ext-400-normal', 'carlito-latin-ext-400-italic', 'carlito-latin-ext-700-normal',
-  'sora-latin-ext-300-normal', 'sora-latin-ext-600-normal', 'sora-latin-ext-700-normal', 'atkinson-hyperlegible-latin-400-normal', 'atkinson-hyperlegible-latin-700-normal', 'literata-latin-400-normal', 'literata-latin-700-normal', 'amiri-footer'].map(f => `fonts/${f}.woff2`);
+  'sora-latin-ext-300-normal', 'sora-latin-ext-600-normal', 'sora-latin-ext-700-normal', 'atkinson-hyperlegible-latin-400-normal', 'atkinson-hyperlegible-latin-700-normal', 'literata-latin-400-normal', 'literata-latin-700-normal', 'amiri-footer-2'].map(f => `fonts/${f}.woff2`);
 const LIBS = ['https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm', 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/legacy/build/pdf.min.mjs', 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/legacy/build/pdf.worker.min.mjs'];
 const SHELL = ['./', 'app.js', 'data.js', 'config.js', 'logo.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'favicon-32.png', 'manifest.webmanifest', 'icon-maskable-192.png', 'icon-maskable-512.png',
   'fonts/carlito-latin-400-normal.woff2', 'fonts/carlito-latin-700-normal.woff2', 'fonts/sora-latin-700-normal.woff2', 'fonts/sora-latin-600-normal.woff2', 'fonts/sora-latin-300-normal.woff2'];
