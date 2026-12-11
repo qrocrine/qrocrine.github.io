@@ -803,7 +803,7 @@ function vQcm() {
   app.querySelectorAll('.stat[data-st]').forEach(t => t.onclick = () => { mst.status = mst.status === t.dataset.st ? 'all' : t.dataset.st; $('mStatus').value = mst.status; mRefilter(); });
   let tm; $('mSearch').oninput = e => { clearTimeout(tm); tm = setTimeout(() => { mst.q = e.target.value; mRefilter(); }, 180); };
   $('mShuffle').onclick = () => { mst.shuffle = !mst.shuffle; mst.seed = Math.floor(Math.random() * 1e5) + 1; $('mShuffle').classList.toggle('on', mst.shuffle); mRefilter(); };
-  $('mPrev').onclick = () => mMove(-1); $('mNext').onclick = () => mMove(1);
+  $('mPrev').onclick = () => mMove(-1); $('mNext').onclick = () => mCanVal() ? mValidate() : mMove(1);
   mThemes(); mBuild(); mRender();
 }
 const mBase = () => QCMS.filter(c => (mst.spe === 'all' || c.m === mst.spe) && (mst.year === 'all' || c.y === +mst.year));
@@ -842,7 +842,8 @@ function mRender() {
   $('mBar').innerHTML = n ? `<i style="width:${lc.ok / n * 100}%;background:var(--ok)"></i><i style="width:${lc.ko / n * 100}%;background:var(--ko)"></i>` : '';
   $('mScore').textContent = (lc.ok + lc.ko) ? `${Math.round(lc.ok / (lc.ok + lc.ko) * 100)} % de réussite` : '';
   $('mCount').textContent = n ? (mdone ? `${n} QCM terminés` : `${mst.retry ? (mst.rlab || 'Mes erreurs') + ' · ' : mst.ser ? 'Série · ' : ''}QCM ${mst.pos + 1} sur ${n}`) : '0 QCM';
-  $('mPrev').disabled = !n || mdone || mst.pos === 0; $('mNext').disabled = !n || mdone || (mst.pos === n - 1 && !(mval || mopen));
+  $('mPrev').disabled = !n || mdone || mst.pos === 0; const cv = mCanVal(); $('mNext').disabled = !cv && (!n || mdone || (mst.pos === n - 1 && !(mval || mopen)));
+  $('mNext').textContent = cv ? 'Valider' : 'Suivant →';
   const st = $('mstage');
   if (!n && !(mdone && Object.keys(msess).length)) { st.innerHTML = '<div class="card qcard end"><h2>Aucun QCM</h2><p class="muted">Aucun QCM ne correspond à ces filtres.</p></div>'; return; }
   if (mdone) {
@@ -897,6 +898,8 @@ function mRender() {
   bindCm(st); bindTools(st);
   if (mAnim === c.id) { mAnim = null; const v = st.querySelector('.mverd.ok'); if (v && mstreak >= 5 && mstreak % 5 === 0) burst(v, 30); }
 }
+// Réponses cochées mais pas encore validées : le bouton du bas devient « Valider » (toujours à portée du pouce).
+function mCanVal() { const c = !mdone && mlist[mst.pos]; return !!(c && c.o.length && !mval && msel.size); }
 function mToggle(i) { if (mval) return; const c = mlist[mst.pos]; if (!c || !c.o.length || i >= c.o.length) return; if (c.t === 'qcs') { const was = msel.has(i); msel = new Set(was ? [] : [i]); } else if (msel.has(i)) msel.delete(i); else msel.add(i); mRender(); }
 function mRecord(c, v) {
   setStatus(c.id, v); srsUpdate(c.id, v);
@@ -1236,7 +1239,7 @@ function vStats() {
   const evo = `<div class="card tile"><h3>Les 30 derniers jours</h3>
    <svg class="ev" viewBox="0 0 ${W} ${Hh}" preserveAspectRatio="none" role="img" aria-label="Questions par jour et taux de réussite">${bars}${pts.length > 1 ? `<polyline points="${pts.join(' ')}" class="ev-l"/>` : ''}</svg>
    <div class="legend"><span><i class="dot" style="background:var(--caramel)"></i>questions par jour</span><span><i class="dot" style="background:var(--ok)"></i>taux de réussite</span></div>
-   <div class="legend"><span>7 derniers jours : <b>${last7.n}</b> questions${last7.n ? `, <b>${pct(last7.ok, last7.n)} %</b> de réussite` : ''}</span>${prev7.n ? `<span>semaine précédente : <b>${prev7.n}</b>, ${pct(prev7.ok, prev7.n)} %</span>` : ''}</div>
+   <div class="legend"><span>7 derniers jours : <b>${last7.n}</b> question${last7.n > 1 ? 's' : ''}${last7.n ? `, <b>${pct(last7.ok, last7.n)} %</b> de réussite` : ''}</span>${prev7.n ? `<span>semaine précédente : <b>${prev7.n}</b>, ${pct(prev7.ok, prev7.n)} %</span>` : ''}</div>
    ${L.length ? '' : '<p class="muted" style="margin:0">Le suivi commence avec tes prochaines réponses.</p>'}</div>`;
   // par cours
   const row = (lab, ids, href) => { const c = counts(ids), seen = c.ok + c.ko; return `<div class="sr"${href ? ` data-k="${href}"` : ''}><span class="sr-l">${esc(lab)}</span>${barHTML(c)}<span class="sr-n">${seen ? pct(c.ok, seen) + ' %' : '—'}<small>${c.ok}/${c.ko}/${c.n - seen}</small></span></div>`; };
