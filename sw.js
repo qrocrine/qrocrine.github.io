@@ -3,7 +3,7 @@
    data.js (les questions, le plus gros fichier) : copie locale tout de suite, vérification en arrière-plan ;
    si les questions ont changé, la page propose « Actualiser ».
    Polices, images et bibliothèque Supabase : copie locale d'abord. Les appels à la base Supabase ne passent jamais par le cache. */
-const CACHE = 'qrocrine-v6';
+const CACHE = 'qrocrine-v7';
 const SHELL = ['./', 'app.js', 'data.js', 'config.js', 'logo.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'favicon-32.png', 'manifest.webmanifest',
   'fonts/carlito-latin-400-normal.woff2', 'fonts/carlito-latin-700-normal.woff2', 'fonts/sora-latin-700-normal.woff2', 'fonts/sora-latin-600-normal.woff2', 'fonts/sora-latin-300-normal.woff2'];
 const CDN = ['cdn.jsdelivr.net'];
@@ -25,13 +25,23 @@ async function networkFirst(req, wait) {
     net.then(r => { clearTimeout(t); res(r && r.ok ? r : hit); }, () => { clearTimeout(t); res(hit); });
   });
 }
+// Compare le contenu (et non la date de publication, qui change à chaque mise en ligne du site).
+async function differs(a, b) {
+  try {
+    const [x, y] = await Promise.all([a.arrayBuffer(), b.clone().arrayBuffer()]);
+    if (x.byteLength !== y.byteLength) return true;
+    const [hx, hy] = await Promise.all([crypto.subtle.digest('SHA-256', x), crypto.subtle.digest('SHA-256', y)]);
+    const u = new Uint8Array(hx), v = new Uint8Array(hy);
+    return u.some((n, i) => n !== v[i]);
+  } catch { return false; }
+}
 async function staleRevalidate(req, e) {
-  const c = await caches.open(CACHE), k = keyOf(req), hit = await c.match(k);
+  const c = await caches.open(CACHE), k = keyOf(req), hit = await c.match(k), ref = hit && hit.clone();
   const net = fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' }).then(async r => {
     if (!r || !r.ok) return r;
-    const old = hit && (hit.headers.get('etag') || hit.headers.get('last-modified')), neu = r.headers.get('etag') || r.headers.get('last-modified');
+    const changed = ref ? await differs(ref, r) : false;
     await c.put(k, r.clone());
-    if (hit && old !== neu) (await self.clients.matchAll({ type: 'window' })).forEach(cl => cl.postMessage({ type: 'update' }));
+    if (changed) (await self.clients.matchAll({ type: 'window' })).forEach(cl => cl.postMessage({ type: 'update' }));
     return r;
   });
   if (hit) { e.waitUntil(net.catch(() => { })); return hit; }
