@@ -3,7 +3,7 @@
    data.js (les questions, le plus gros fichier) : copie locale tout de suite, vérification en arrière-plan ;
    si les questions ont changé, la page propose « Actualiser ».
    Polices, images et bibliothèque Supabase : copie locale d'abord. Les appels à la base Supabase ne passent jamais par le cache. */
-const CACHE = 'qrocrine-v4';
+const CACHE = 'qrocrine-v5';
 const SHELL = ['./', 'app.js', 'data.js', 'config.js', 'logo.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'favicon-32.png', 'manifest.webmanifest',
   'fonts/carlito-latin-400-normal.woff2', 'fonts/carlito-latin-700-normal.woff2', 'fonts/sora-latin-700-normal.woff2', 'fonts/sora-latin-600-normal.woff2', 'fonts/sora-latin-300-normal.woff2'];
 const CDN = ['cdn.jsdelivr.net'];
