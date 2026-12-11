@@ -235,7 +235,8 @@ def full():
     time.sleep(0.5)
     f1 = focus()
     ok('premier_retour_ne_quitte_pas', PKG in f1, f1)
-    key(4)
+    time.sleep(3)  # l'avertissement expire : il faut de nouveau deux appuis rapprochés
+    adb("shell input keyevent 4 4")
     time.sleep(1.5)
     ok('second_retour_range_appli', PKG not in focus(), focus())
     launch()
@@ -344,10 +345,8 @@ def full():
     tapped = tap(p, '#mstage .mo') or tap(p, '#mShow')
     time.sleep(0.8)
     sel = p.ev("document.querySelectorAll('#mstage .mo[aria-pressed=true]').length")
-    if p.ev("!!document.getElementById('mVal')"):
-        tap(p, '#mVal')
-    else:
-        tap(p, '#mNext')
+    vis = "(function(e){return !!(e&&e.offsetParent&&!e.disabled)})(document.getElementById('%s'))"
+    tap(p, '#mVal' if p.ev(vis % 'mVal') else '#mNext')
     time.sleep(1.5)
     shot('16-qcm-correction')
     verd = p.ev("(function(){var v=document.querySelector('#mstage .mverd');return v&&v.textContent.trim().slice(0,80)})()")
@@ -417,11 +416,16 @@ def smoke():
     ok('avertissement_webview', True, 'dialogue affiché' if 'Mise à jour conseillée' in x or 'WebView' in x else 'pas de dialogue (WebView récente)')
     wv = adb('shell dumpsys webviewupdate')
     m = re.search(r'Current WebView package \(name, version\): \(([^,]+), ([\d.]+)', wv)
+    if not m:
+        for pk in ('com.google.android.webview', 'com.android.chrome'):
+            m = re.search(r'()versionName=([\d.]+)', adb('shell dumpsys package ' + pk))
+            if m:
+                break
     major = int(m.group(2).split('.')[0]) if m else 0
     if major and major < 70:
         # WebView d'origine de l'image Android 7 (jamais mise à jour sur l'émulateur) : le site moderne ne peut pas
         # s'y afficher ; l'appli doit le dire clairement et proposer la mise à jour au lieu d'une page vide.
-        ok('webview_ancienne_avertit', 'Mise à jour conseillée' in x, '%s %s' % (m.group(1), m.group(2)))
+        ok('webview_ancienne_avertit', 'Mise à jour conseillée' in x, 'WebView %s' % m.group(2))
     else:
         try:
             p = page(40)
