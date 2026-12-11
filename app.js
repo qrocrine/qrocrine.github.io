@@ -16,7 +16,7 @@ function setK(o) { o.m = o.k[0] === 'e' ? 'endo' : 'diab'; o.y = +o.k[1]; o.ci =
 const ordK = o => (o.m === 'endo' ? 0 : 1000) + o.y * 100 + o.ci;
 CARDS.forEach(setK); ALL_QCM.forEach(setK);
 const THEMES = { endo: ['Puberté et croissance', 'Hypophyse', 'Thyroïde', 'Surrénales', 'Phosphocalcique', 'Gonades'],
-  diab: ['Urgences métaboliques', 'Hypoglycémies', 'Formes particulières de diabète', 'Diabète de type 1 au quotidien', 'Diabète de type 2 : prise en charge', 'Complications chroniques', 'Pied diabétique', 'Obésité et risque cardio-métabolique', 'Diabète et grossesse', 'Situations particulières'] };
+  diab: ['Urgences métaboliques', 'Hypoglycémies', 'Formes particulières de diabète', 'Étiopathogénie du diabète de type 1', 'Diabète de type 1 au quotidien', 'Diabète de type 2 : prise en charge', 'Complications chroniques', 'Pied diabétique', 'Obésité et risque cardio-métabolique', 'Diabète et grossesse', 'Diabète, ménopause et contraception', 'Situations particulières'] };
 const thOrd = c => (c.m === 'endo' ? 0 : 100) + Math.max(0, THEMES[c.m].indexOf(c.th));
 CASES.forEach((c, i) => c._o = i); CASES.sort((a, b) => thOrd(a) - thOrd(b) || a._o - b._o);
 const STARS = n => '★'.repeat(n || 1) + '<span class="off">' + '★'.repeat(3 - (n || 1)) + '</span>';
@@ -915,6 +915,12 @@ function vCase(id) {
    <div class="tools"><button class="btn" id="all">Tout révéler</button><button class="btn" id="none">Tout masquer</button><button class="btn" id="reset">Réinitialiser ce dossier</button></div>`;
   c.qs.forEach((q, j) => {
     const k = `d:${c.id}:${j}`, r = progress[k];
+    if (q.o && q.o.length) { const one = q.t === 'qcs';
+      h += `${q.pre ? `<div class="card" style="padding:10px 14px;margin-bottom:8px;font-style:italic">${inl(q.pre)}</div>` : ''}
+    <div class="card q dq${r ? ' r-' + r : ''}" data-k="${k}" data-j="${j}"><div class="qh"><div class="qn">${j + 1}</div><div class="qt">${qhtml(q.q)}<div class="dqhint">${one ? 'QCS · une seule bonne réponse.' : 'QCM · une ou plusieurs réponses justes.'}</div></div></div>
+     <div class="mopts${one ? ' one' : ''}" role="${one ? 'radiogroup' : 'group'}">${q.o.map((o, x) => `<button type="button" class="mo" data-i="${x}" aria-pressed="false"><span class="ml">${LET[x]}</span><span class="mt">${inl(o)}</span></button>`).join('')}</div>
+     <div class="qa"><button class="btn pri dval" disabled>Valider</button><span class="dverd" aria-live="polite"></span><button class="btn dredo" hidden>Refaire</button></div>
+     ${itw(k)}<div class="ansd">${fmt(q.a)}<div class="src">${esc(q.src)}</div>${fiBtn(q)}${cmBox(k)}</div></div>`; return; }
     h += `${q.pre ? `<div class="card" style="padding:10px 14px;margin-bottom:8px;font-style:italic">${inl(q.pre)}</div>` : ''}
     <div class="card q${r ? ' r-' + r : ''}" data-k="${k}"><div class="qh"><div class="qn">${j + 1}</div><div class="qt">${qhtml(q.q)}</div></div>
      <div class="qa"><button class="btn pri sh">Voir la réponse</button><div class="self"><button class="sb ok${r === 'ok' ? ' on' : ''}" title="Su">✓</button><button class="sb ko${r === 'ko' ? ' on' : ''}" title="À revoir">✗</button></div></div>
@@ -922,7 +928,20 @@ function vCase(id) {
   });
   h += `<div class="pn"><button class="btn" id="prevC" ${i ? '' : 'disabled'}>← Dossier précédent</button><button class="btn" id="nextC" ${i < CASES.length - 1 ? '' : 'disabled'}>Dossier suivant →</button></div></div>`;
   app.innerHTML = h;
-  app.querySelectorAll('.q').forEach(el => {
+  app.querySelectorAll('.q.dq').forEach(el => {
+    const k = el.dataset.k, q = c.qs[+el.dataset.j], one = q.t === 'qcs', bs = [...el.querySelectorAll('.mo')], v = el.querySelector('.dval'), rd = el.querySelector('.dredo'), vd = el.querySelector('.dverd');
+    let sel = new Set();
+    const sync = () => { bs.forEach((b, x) => { b.classList.toggle('sel', sel.has(x)); b.setAttribute('aria-pressed', sel.has(x)); }); v.disabled = !sel.size; };
+    bs.forEach((b, x) => b.onclick = () => { if (one) sel = new Set(sel.has(x) ? [] : [x]); else sel.has(x) ? sel.delete(x) : sel.add(x); sync(); });
+    v.onclick = () => { if (!sel.size) return; const s = [...sel], ok = mExact(s, q.c);
+      bs.forEach((b, x) => { const on = sel.has(x), g = q.c.includes(x), cl = on && g ? 'good' : on ? 'bad' : g ? 'miss' : 'dim'; b.classList.remove('sel'); b.classList.add(cl); b.disabled = true;
+        b.insertAdjacentHTML('beforeend', `<span class="mk">${on && g ? '✓' : on ? '✗' : g ? 'à cocher' : ''}</span>`); });
+      vd.innerHTML = ok ? '<span class="mtick">✓</span> Juste' : 'Pas tout à fait : la correction est en dessous.'; vd.className = 'dverd ' + (ok ? 'ok' : 'ko');
+      v.hidden = true; rd.hidden = false; el.classList.add('open'); setStatus(k, ok ? 'ok' : 'ko'); bumpDaily(); logJ('d:' + c.th, ok);
+      el.classList.remove('r-ok', 'r-ko'); el.classList.add('r-' + (ok ? 'ok' : 'ko')); };
+    rd.onclick = () => { sel = new Set(); bs.forEach(b => { b.className = 'mo'; b.disabled = false; const m = b.querySelector('.mk'); if (m) m.remove(); }); vd.textContent = ''; vd.className = 'dverd'; v.hidden = false; rd.hidden = true; el.classList.remove('open'); sync(); };
+  });
+  app.querySelectorAll('.q:not(.dq)').forEach(el => {
     const k = el.dataset.k, b = el.querySelector('.sh');
     b.onclick = () => { el.classList.toggle('open'); b.textContent = el.classList.contains('open') ? 'Masquer' : 'Voir la réponse'; };
     el.querySelectorAll('.sb').forEach(s => s.onclick = () => {
@@ -932,8 +951,8 @@ function vCase(id) {
     });
   });
   bindCm(app); bindTools(app);
-  const fk = sessionStorage.getItem('qrocrine_focus'); if (fk) { sessionStorage.removeItem('qrocrine_focus'); const el = app.querySelector(`.q[data-k="${CSS.escape(fk)}"]`); if (el) { el.classList.add('open'); el.querySelector('.sh').textContent = 'Masquer'; setTimeout(() => el.scrollIntoView({ block: 'center' }), 60); } }
-  const setAll = o => app.querySelectorAll('.q').forEach(el => { el.classList.toggle('open', o); el.querySelector('.sh').textContent = o ? 'Masquer' : 'Voir la réponse'; });
+  const fk = sessionStorage.getItem('qrocrine_focus'); if (fk) { sessionStorage.removeItem('qrocrine_focus'); const el = app.querySelector(`.q[data-k="${CSS.escape(fk)}"]`); if (el) { el.classList.add('open'); const sh = el.querySelector('.sh'); if (sh) sh.textContent = 'Masquer'; setTimeout(() => el.scrollIntoView({ block: 'center' }), 60); } }
+  const setAll = o => app.querySelectorAll('.q').forEach(el => { el.classList.toggle('open', o); const sh = el.querySelector('.sh'); if (sh) sh.textContent = o ? 'Masquer' : 'Voir la réponse'; });
   $('all').onclick = () => setAll(true); $('none').onclick = () => setAll(false);
   $('reset').onclick = () => { caseIds(c).forEach(k => setStatus(k, null)); vCase(id); };
   $('prevC').onclick = () => location.hash = '#/dossier/' + CASES[i - 1].id; $('nextC').onclick = () => location.hash = '#/dossier/' + CASES[i + 1].id;
