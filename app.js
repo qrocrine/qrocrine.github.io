@@ -15,7 +15,7 @@ const YR = y => y === 1 ? '1re année' : '2e année';
 function setK(o) { o.m = o.k[0] === 'e' ? 'endo' : 'diab'; o.y = +o.k[1]; o.ci = +o.k.split('-')[1]; o.cn = PROG[o.m][o.y][o.ci]; }
 const ordK = o => (o.m === 'endo' ? 0 : 1000) + o.y * 100 + o.ci;
 CARDS.forEach(setK); ALL_QCM.forEach(setK);
-const THEMES = { endo: ['Puberté et croissance', 'Hypophyse', 'Thyroïde', 'Surrénales', 'Phosphocalcique', 'Gonades'],
+const THEMES = { endo: ['Puberté et croissance', 'Hypophyse', 'Thyroïde', 'Surrénales', 'Phosphocalcique', 'Gonades', 'Néoplasies endocriniennes multiples'],
   diab: ['Urgences métaboliques', 'Hypoglycémies', 'Formes particulières de diabète', 'Étiopathogénie du diabète de type 1', 'Diabète de type 1 au quotidien', 'Diabète de type 2 : prise en charge', 'Complications chroniques', 'Pied diabétique', 'Obésité et risque cardio-métabolique', 'Diabète et grossesse', 'Diabète, ménopause et contraception', 'Situations particulières'] };
 const thOrd = c => (c.m === 'endo' ? 0 : 100) + Math.max(0, THEMES[c.m].indexOf(c.th));
 CASES.forEach((c, i) => c._o = i); CASES.sort((a, b) => thOrd(a) - thOrd(b) || a._o - b._o);
@@ -25,6 +25,18 @@ const qhtml = t => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\n/g, 
 const $ = id => document.getElementById(id);
 const app = $('app');
 const esc = s => String(s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+// Figures d'un dossier clinique : bouton « Voir la figure », ouvre l'image en grand (fonctionne au doigt sur téléphone)
+const FIG_ICO = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></svg>';
+const figBtns = (c, at, inA) => { const l = (c.fig || []).filter(f => f.at === at && (f.in === 'a') === !!inA); return l.length ? `<div class="figs">${l.map(f => `<button type="button" class="figb" data-src="${esc(f.file)}" data-cap="${esc(f.cap || '')}">${FIG_ICO}<span>Voir la figure${f.cap ? ' · ' + esc(f.cap) : ''}</span></button>`).join('')}</div>` : ''; };
+function openFig(src, cap) {
+  const o = document.createElement('div'); o.className = 'figlb'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true'); o.setAttribute('aria-label', cap || 'Figure');
+  o.innerHTML = `<div class="figlb-in"><button type="button" class="figx" aria-label="Fermer">✕</button><img src="${esc(src)}" alt="${esc(cap || 'Figure du dossier')}">${cap ? `<div class="figcap">${esc(cap)}</div>` : ''}<a class="btn" href="${esc(src)}" target="_blank" rel="noopener">Ouvrir en plein écran</a></div>`;
+  const prev = document.activeElement, close = () => { o.remove(); document.removeEventListener('keydown', key); document.body.style.overflow = ''; if (prev && prev.focus) prev.focus(); };
+  const key = e => { if (e.key === 'Escape') close(); };
+  o.onclick = e => { if (e.target === o || e.target.closest('.figx')) close(); };
+  document.addEventListener('keydown', key); document.body.appendChild(o); document.body.style.overflow = 'hidden'; o.querySelector('.figx').focus();
+}
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('.figb'); if (b) { e.preventDefault(); e.stopPropagation(); openFig(b.dataset.src, b.dataset.cap); } });
 // Fiches de révision liées à une question : bouton sous la réponse, ouvre le PDF dans un nouvel onglet
 const FICHES = DATA.fiches || {};
 const fiBtn = o => { const l = (o && o.fi || []).filter(f => FICHES[f]); return l.length ? `<div class="fiches">${l.map(f => `<a class="fiche" href="${esc(FICHES[f].f)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Ouvrir la fiche pour réviser le thème"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg><span>Fiche · ${esc(FICHES[f].t)}</span></a>`).join('')}</div>` : ''; };
@@ -995,20 +1007,20 @@ function vCase(id) {
     app.innerHTML = `<div class="card tile" style="max-width:620px;margin:20px auto"><h2 style="margin:0">Dossier hors de ton parcours</h2><p class="muted" style="margin:0">Ce dossier ne fait pas partie du programme de ton parcours actuel (${esc(PARC_LONG[PARC] || '')}). Tu peux changer de parcours dans les Paramètres, ta progression est conservée.</p><div class="cta" style="justify-content:flex-start"><a class="btn pri" href="#/parametres">Changer de parcours</a><a class="btn" href="#/dossiers">Voir mes dossiers</a></div></div>`; return; }
   const c = CASES[i], col = MODS[c.m][1]; local.set(uk('qrocrine_last_case'), c.id);
   let h = `<div style="--c:${col}"><a class="back" href="#/dossiers">← Tous les dossiers</a>
-   <div class="card vig"><div class="muted" style="font-size:calc(14px*var(--fz,1))">Dossier ${i + 1} · ${MODS[c.m][0]} · ${esc(c.th)}</div><h2>${esc(c.title)}</h2>${fmt(c.v)}</div>
+   <div class="card vig"><div class="muted" style="font-size:calc(14px*var(--fz,1))">Dossier ${i + 1} · ${MODS[c.m][0]} · ${esc(c.th)}</div><h2>${esc(c.title)}</h2>${fmt(c.v)}${figBtns(c, 'v')}</div>
    <div class="tools"><button class="btn" id="all">Tout révéler</button><button class="btn" id="none">Tout masquer</button><button class="btn" id="reset">Réinitialiser ce dossier</button></div>`;
   c.qs.forEach((q, j) => {
     const k = `d:${c.id}:${j}`, r = progress[k];
     if (q.o && q.o.length) { const one = q.t === 'qcs';
       h += `${q.pre ? `<div class="card" style="padding:10px 14px;margin-bottom:8px;font-style:italic">${inl(q.pre)}</div>` : ''}
-    <div class="card q dq${r ? ' r-' + r : ''}" data-k="${k}" data-j="${j}"><div class="qh"><div class="qn">${j + 1}</div><div class="qt">${qhtml(q.q)}<div class="dqhint">${one ? 'QCS · une seule bonne réponse.' : 'QCM · une ou plusieurs réponses justes.'}</div></div></div>
+    <div class="card q dq${r ? ' r-' + r : ''}" data-k="${k}" data-j="${j}"><div class="qh"><div class="qn">${j + 1}</div><div class="qt">${qhtml(q.q)}<div class="dqhint">${one ? 'QCS · une seule bonne réponse.' : 'QCM · une ou plusieurs réponses justes.'}</div></div></div>${figBtns(c, j)}
      <div class="mopts${one ? ' one' : ''}" role="${one ? 'radiogroup' : 'group'}">${q.o.map((o, x) => `<button type="button" class="mo" data-i="${x}" aria-pressed="false"><span class="ml">${LET[x]}</span><span class="mt">${inl(o)}</span></button>`).join('')}</div>
      <div class="qa"><button class="btn pri dval" disabled>Valider</button><span class="dverd" aria-live="polite"></span><button class="btn dredo" hidden>Refaire</button></div>
-     ${itw(k)}<div class="ansd">${fmt(q.a)}<div class="src">${esc(q.src)}</div>${fiBtn(q)}${cmBox(k)}</div></div>`; return; }
+     ${itw(k)}<div class="ansd">${fmt(q.a)}${figBtns(c, j, true)}<div class="src">${esc(q.src)}</div>${fiBtn(q)}${cmBox(k)}</div></div>`; return; }
     h += `${q.pre ? `<div class="card" style="padding:10px 14px;margin-bottom:8px;font-style:italic">${inl(q.pre)}</div>` : ''}
-    <div class="card q${r ? ' r-' + r : ''}" data-k="${k}"><div class="qh"><div class="qn">${j + 1}</div><div class="qt">${qhtml(q.q)}</div></div>
+    <div class="card q${r ? ' r-' + r : ''}" data-k="${k}"><div class="qh"><div class="qn">${j + 1}</div><div class="qt">${qhtml(q.q)}</div></div>${figBtns(c, j)}
      <div class="qa"><button class="btn pri sh">Voir la réponse</button><div class="self"><button class="sb ok${r === 'ok' ? ' on' : ''}" title="Su" aria-label="Je savais">✓</button><button class="sb ko${r === 'ko' ? ' on' : ''}" title="À revoir" aria-label="À revoir">✗</button></div></div>
-     ${itw(k)}<div class="ansd">${fmt(q.a)}<div class="src">${esc(q.src)}</div>${fiBtn(q)}${cmBox(k)}</div></div>`;
+     ${itw(k)}<div class="ansd">${fmt(q.a)}${figBtns(c, j, true)}<div class="src">${esc(q.src)}</div>${fiBtn(q)}${cmBox(k)}</div></div>`;
   });
   h += `<div class="pn"><button class="btn" id="prevC" ${i ? '' : 'disabled'}>← Dossier précédent</button><button class="btn" id="nextC" ${i < CASES.length - 1 ? '' : 'disabled'}>Dossier suivant →</button></div></div>`;
   app.innerHTML = h;
@@ -1415,8 +1427,8 @@ function exRun(E) {
      <div class="qtext">${qhtml(c.q)}</div><div class="mopts exm" data-k="${esc(it.id)}">${c.o.map((o, i) => `<button type="button" class="mo${sel.includes(i) ? ' sel' : ''}" data-i="${i}" aria-pressed="${sel.includes(i)}"><span class="ml">${LET[i]}</span><span class="mt">${inl(o)}</span></button>`).join('')}</div></div>`;
   } else {
     const c = CASES.find(x => x.id === it.id) || { title: '', v: '', qs: [], m: 'endo', th: '' };
-    body = `<div style="--c:${MODS[c.m][1]}"><div class="card vig"><div class="muted" style="font-size:calc(14px*var(--fz,1))">Cas clinique ${E.cur - caseOff(E) + 1} sur ${E.nd} · ${MODS[c.m][0]}${E.flag[E.cur] ? ' · <b>marqué pour revoir</b>' : ''}</div><h2>${esc(c.title)}</h2>${fmt(c.v)}</div>
-     ${c.qs.map((q, j) => { const k = `d:${c.id}:${j}`; return `${q.pre ? `<div class="card" style="padding:10px 14px;margin-bottom:8px;font-style:italic">${inl(q.pre)}</div>` : ''}<div class="card q"><div class="qh"><div class="qn">${j + 1}</div><div class="qt">${qhtml(q.q)}</div></div><textarea class="exa" data-k="${k}" placeholder="Ta réponse">${esc(E.ans[k] || '')}</textarea></div>`; }).join('')}</div>`;
+    body = `<div style="--c:${MODS[c.m][1]}"><div class="card vig"><div class="muted" style="font-size:calc(14px*var(--fz,1))">Cas clinique ${E.cur - caseOff(E) + 1} sur ${E.nd} · ${MODS[c.m][0]}${E.flag[E.cur] ? ' · <b>marqué pour revoir</b>' : ''}</div><h2>${esc(c.title)}</h2>${fmt(c.v)}${figBtns(c, 'v')}</div>
+     ${c.qs.map((q, j) => { const k = `d:${c.id}:${j}`, sel = Array.isArray(E.ans[k]) ? E.ans[k] : []; return `${q.pre ? `<div class="card" style="padding:10px 14px;margin-bottom:8px;font-style:italic">${inl(q.pre)}</div>` : ''}<div class="card q"><div class="qh"><div class="qn">${j + 1}</div><div class="qt">${qhtml(q.q)}${q.o && q.o.length ? `<div class="dqhint">${q.t === 'qcs' ? 'QCS · une seule bonne réponse.' : 'QCM · une ou plusieurs réponses justes.'}</div>` : ''}</div></div>${figBtns(c, j)}${q.o && q.o.length ? `<div class="mopts exm" data-k="${k}">${q.o.map((o, x) => `<button type="button" class="mo${sel.includes(x) ? ' sel' : ''}" data-i="${x}" aria-pressed="${sel.includes(x)}"><span class="ml">${LET[x]}</span><span class="mt">${inl(o)}</span></button>`).join('')}</div>` : `<textarea class="exa" data-k="${k}" placeholder="Ta réponse">${esc(E.ans[k] || '')}</textarea>`}</div>`; }).join('')}</div>`;
   }
   const grid = E.items.map((x, i) => { const ks = exItemKeys(x), a = ks.filter(k => ansd(E, k)).length; return `<button type="button" data-i="${i}" class="${i === E.cur ? 'cur ' : ''}${a === ks.length ? 'ans ' : a ? 'part ' : ''}${E.flag[i] ? 'flg' : ''}">${x.t === 'c' ? i + 1 : x.t === 'm' ? 'Q' + (i - E.nq + 1) : 'C' + (i - caseOff(E) + 1)}</button>`; }).join('');
   app.innerHTML = `<div class="card exbar"><div class="ex-t" id="exT">--:--</div><div class="ex-p muted">${it.t !== 'd' ? `Question ${E.cur + 1} / ${N}` : `Écran ${E.cur + 1} / ${N}`} · ${answered}/${keys.length} réponses</div>
@@ -1451,6 +1463,7 @@ function exRun(E) {
 function exFinish(E, auto) {
   clearInterval(exTimer); E.phase = 'corr'; E.ended = Math.min(Date.now(), E.start + E.dur * 60000);
   E.items.filter(it => it.t === 'm').forEach(it => { if (E.marks[it.id]) return; const q = QCMS.find(x => x.id === it.id); if (!q) return; exMark(E, it.id, mExact(Array.isArray(E.ans[it.id]) ? E.ans[it.id] : [], q.c) ? 'ok' : 'ko'); });
+  E.items.filter(it => it.t === 'd').forEach(it => { const c = CASES.find(x => x.id === it.id); if (!c) return; c.qs.forEach((q, j) => { const k = `d:${c.id}:${j}`; if (!q.o || !q.o.length || E.marks[k]) return; exMark(E, k, mExact(Array.isArray(E.ans[k]) ? E.ans[k] : [], q.c) ? 'ok' : 'ko'); }); });
   local.set(exKey(), E);
   if (auto) toast('Temps écoulé : l\'examen est terminé.', 4000);
   exCorr(E); window.scrollTo(0, 0);
@@ -1475,10 +1488,17 @@ function exList(E, filt, ro) {
     if (it.t === 'c') { const c = CARDS.find(x => x.id === it.id); if (!c || (filt && !filt(c.id))) return; n++; h += `<div class="muted sm exl">QROC ${E.items.indexOf(it) + 1} · ${esc(c.cn)}</div>` + exQA(E, c.id, c.q, c.a, c.src, ro, c); }
     else if (it.t === 'm') { const c = QCMS.find(x => x.id === it.id); if (!c || (filt && !filt(c.id))) return; n++; h += `<div class="muted sm exl">QCM ${E.items.indexOf(it) - E.nq + 1} · ${esc(c.cn)}</div>` + exQcm(E, c); }
     else { const c = CASES.find(x => x.id === it.id); if (!c) return; const ks = caseIds(c).filter(k => !filt || filt(k)); if (!ks.length) return;
-      h += `<div class="sect" style="margin-top:18px">Cas clinique · ${esc(c.title)}</div><details class="card exv"><summary>Relire l'énoncé</summary>${fmt(c.v)}</details>`;
-      c.qs.forEach((q, j) => { const k = `d:${c.id}:${j}`; if (filt && !filt(k)) return; n++; h += (q.pre ? `<div class="card" style="padding:10px 14px;margin-bottom:8px;font-style:italic">${inl(q.pre)}</div>` : '') + exQA(E, k, `${j + 1}. ${q.q}`, q.a, q.src, ro, q); }); }
+      h += `<div class="sect" style="margin-top:18px">Cas clinique · ${esc(c.title)}</div><details class="card exv"><summary>Relire l'énoncé</summary>${fmt(c.v)}${figBtns(c, 'v')}</details>`;
+      c.qs.forEach((q, j) => { const k = `d:${c.id}:${j}`; if (filt && !filt(k)) return; n++; h += (q.pre ? `<div class="card" style="padding:10px 14px;margin-bottom:8px;font-style:italic">${inl(q.pre)}</div>` : '') + figBtns(c, j) + (q.o && q.o.length ? exDq(E, k, q, j) : exQA(E, k, `${j + 1}. ${q.q}`, q.a, q.src, ro, q)) + figBtns(c, j, true); }); }
   });
   return { h, n };
+}
+function exDq(E, k, q, j) {
+  const sel = Array.isArray(E.ans[k]) ? E.ans[k] : [], ex = mExact(sel, q.c), good = sel.filter(i => q.c.includes(i)).length;
+  return `<div class="card q exc${E.marks[k] ? ' r-' + E.marks[k] : ''}" data-m="1" data-k="${esc(k)}"><div class="qt">${qhtml(`${j + 1}. ${q.q}`)}</div>
+   <div class="mopts">${q.o.map((o, i) => { const on = sel.includes(i), ok = q.c.includes(i), cl = on && ok ? 'good' : on ? 'bad' : ok ? 'miss' : 'dim'; return `<div class="mo ${cl}"><span class="ml">${LET[i]}</span><span class="mt">${inl(o)}</span><span class="mk">${on && ok ? '✓' : on ? '✗' : ok ? 'à cocher' : ''}</span></div>`; }).join('')}</div>
+   <div class="mverd ${ex ? 'ok' : 'ko'}">${!sel.length ? 'Pas de réponse' : ex ? 'Juste' : `Faux — ${good}/${q.c.length} bonne${q.c.length > 1 ? 's' : ''} réponse${q.c.length > 1 ? 's' : ''}`} · corrigé automatiquement</div>
+   <div class="ansd" style="display:block">${fmt(q.a)}<div class="src">${esc(q.src || '')}</div>${fiBtn(q)}</div></div>`;
 }
 function exQcm(E, c) {
   const sel = Array.isArray(E.ans[c.id]) ? E.ans[c.id] : [], ex = mExact(sel, c.c), good = sel.filter(i => c.c.includes(i)).length, cas = casOf(c);
