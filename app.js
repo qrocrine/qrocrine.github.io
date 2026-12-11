@@ -284,8 +284,8 @@ function selCards(s) {
     && (s.status === 'all' || (s.status === 'due' ? due.has(c.id) : s.status === 'fav' ? !!(notes[c.id] && notes[c.id].fav) : s.status === 'new' ? !progress[c.id] : progress[c.id] === s.status)));
 }
 /* ───────── Parcours : examen de 1re année (endo ou diabéto) ou DEMS ───────── */
-const PARC_LAB = { e1: 'R1 Endocrinologie', d1: 'R1 Diabétologie', dems: 'DEMS' };
-const PARC_LONG = { e1: 'Examen R1 · Endocrinologie', d1: 'Examen R1 · Diabétologie', dems: 'DEMS · tout le programme' };
+const PARC_LAB = { e1: '1re année endocrinologie', d1: '1re année diabétologie', dems: 'DEMS' };
+const PARC_LONG = { e1: 'Examen de 1re année · endocrinologie', d1: 'Examen de 1re année · diabétologie', dems: 'DEMS · tout le programme' };
 const PARC_DESC = { e1: 'Le programme de 1re année d\'endocrinologie.', d1: 'Le programme de 1re année de diabétologie.', dems: 'Tout le programme : endocrinologie et diabétologie, 1re et 2e année.' };
 const PARC_C = { e1: 'var(--endo)', d1: 'var(--diab)', dems: 'var(--brand)' };
 let PARC = null, parcPushed = false;
@@ -1304,7 +1304,7 @@ function vStats() {
 const PRESETS = {
   dt: { lab: 'DEMS — épreuve théorique', sub: '100 QROC · 4 h', type: 'q', nq: 100, nd: 0, dur: 240, year: 'all' },
   dp: { lab: 'DEMS — épreuve pratique', sub: '4 cas cliniques · 4 h', type: 'd', nq: 0, nd: 4, dur: 240, year: 'all' },
-  a1: { lab: 'Examen R1', sub: '40 QROC · 2 h', type: 'q', nq: 40, nd: 0, dur: 120, year: '1' },
+  a1: { lab: 'Examen de 1re année', sub: '40 QROC · 2 h', type: 'q', nq: 40, nd: 0, dur: 120, year: '1' },
   cu: { lab: 'Examen personnalisé', sub: 'Tes cours, ta durée' } };
 let es = null, exTimer = null;
 const exKey = () => uk('qrocrine_exam');
