@@ -31,6 +31,9 @@
         android:theme="@style/Theme.QROCrine"
         android:enableOnBackInvokedCallback="true">
 
+        <!-- Aucune statistique d'utilisation envoyée par le moteur WebView (pas de pub, pas de suivi). -->
+        <meta-data android:name="android.webkit.WebView.MetricsOptOut" android:value="true" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"

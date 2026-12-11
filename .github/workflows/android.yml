@@ -14,17 +14,21 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      ok: ${{ steps.construire.outcome == 'success' }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 17
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v5
       - name: Construire
+        id: construire
+        continue-on-error: true
         run: ./gradlew --no-daemon --stacktrace assembleDebug assembleRelease 2>&1 | tee build-log.txt; exit ${PIPESTATUS[0]}
       - name: Vérifications Android (lint)
-        if: success()
+        if: steps.construire.outcome == 'success'
         continue-on-error: true
         run: ./gradlew --no-daemon lintDebug 2>&1 | tail -40 > lint-summary.txt
       - name: Liens site <-> appli (assetlinks)
@@ -36,6 +40,15 @@ jobs:
             echo; echo "== Google Digital Asset Links"
             curl -s "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://qrocrine.github.io&relation=delegate_permission/common.handle_all_urls"
           } > assetlinks-check.txt 2>&1
+      - name: Vérifier la signature de l'APK final
+        if: hashFiles('dist/QROCrine.apk') != ''
+        id: signature
+        continue-on-error: true
+        run: |
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          mkdir -p out
+          { echo "== zipalign -c"; $BT/zipalign -c -v -p 4 dist/QROCrine.apk | tail -3; echo "== apksigner verify"; $BT/apksigner verify --verbose --print-certs dist/QROCrine.apk; echo "== aapt"; $BT/aapt2 dump badging dist/QROCrine.apk | head -6; } 2>&1 | tee out/signature-check.txt
+          $BT/apksigner verify dist/QROCrine.apk
       - name: Rassembler
         if: always()
         run: |
@@ -45,7 +58,7 @@ jobs:
           cp build-log.txt assetlinks-check.txt out/ 2>/dev/null || true
           cp lint-summary.txt out/ 2>/dev/null || true
           cp app/build/reports/lint-results-debug.html out/ 2>/dev/null || true
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         if: always()
         with:
           name: build
@@ -53,6 +66,7 @@ jobs:
 
   test:
     needs: build
+    if: needs.build.outputs.ok == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
@@ -64,8 +78,8 @@ jobs:
           - { api: 24, arch: x86, target: google_apis, mode: smoke }
           - { api: 35, arch: x86_64, target: google_apis, mode: release }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
         with:
           name: build
           path: build
@@ -85,6 +99,7 @@ jobs:
         run: pip install websocket-client pillow
       - name: Émulateur Android ${{ matrix.api }} (${{ matrix.mode }})
         if: steps.apk.outputs.run == 'true'
+        continue-on-error: true
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ matrix.api }}
@@ -94,19 +109,19 @@ jobs:
           emulator-boot-timeout: 900
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
           script: python3 ci/e2e.py out ${{ steps.apk.outputs.file }} ${{ matrix.mode }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         if: always()
         with:
           name: test-${{ matrix.api }}-${{ matrix.mode }}
           path: out
           if-no-files-found: ignore
 
-  publish:
+  resultats:
     needs: [build, test]
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v5
         with:
           path: dl
       - name: Publier les résultats sur la branche android-build
@@ -143,3 +158,43 @@ jobs:
           git add -A
           git commit -q -m "Résultats de construction et de tests (${GITHUB_SHA::7})"
           git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" android-build
+
+  release:
+    needs: [build, test]
+    if: needs.build.outputs.ok == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with:
+          path: dl
+      - name: Tout est-il vert ?
+        id: vert
+        run: |
+          python3 - <<'PY'
+          import glob, json, os
+          R = []
+          for f in glob.glob('dl/test-*/*results.json'): R += json.load(open(f))
+          modes = {r['mode'] for r in R}
+          bad = [r for r in R if not r['ok']]
+          sig = open('dl/build/signature-check.txt').read() if os.path.exists('dl/build/signature-check.txt') else ''
+          good = os.path.exists('dist/QROCrine.apk') and not bad and {'full', 'smoke', 'release'} <= modes and 'Verifies' in sig
+          print('%d tests, %d en échec, modes %s, signature %s' % (len(R), len(bad), sorted(modes), 'ok' if 'Verifies' in sig else 'absente'))
+          for r in bad: print('ÉCHEC', r['api'], r['mode'], r['test'], r['detail'][:150])
+          open(os.environ['GITHUB_OUTPUT'], 'a').write('ok=%s\n' % ('true' if good else 'false'))
+          PY
+      - name: Publier l'APK signé (GitHub Release)
+        if: steps.vert.outputs.ok == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          [ -f dist/QROCrine.apk ] || { echo "Pas d'APK signé dans dist/ : rien à publier."; exit 0; }
+          V=$(sed -n "s/.*versionName *'\(.*\)'.*/\1/p" app/build.gradle | head -1)
+          T="android-v$V"
+          if gh release view "$T" >/dev/null 2>&1; then
+            gh release upload "$T" dist/QROCrine.apk --clobber
+            gh release edit "$T" --notes-file dist/NOTES.md --latest
+          else
+            gh release create "$T" dist/QROCrine.apk --target "$GITHUB_SHA" --title "QROCrine pour Android $V" --notes-file dist/NOTES.md --latest
+          fi
+          gh release view "$T" --json assets,url --jq '.url, (.assets[]|.name+" "+(.size|tostring))'
