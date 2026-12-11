@@ -2,10 +2,11 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>QROCrine · Révision endocrino-diabétologie</title>
 <meta name="description" content="QROCrine : révision gratuite en endocrinologie-diabétologie. QROC et dossiers cliniques, progression personnelle.">
-<meta name="theme-color" content="#fff8ee">
+<meta name="theme-color" content="#fff8ee" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141019" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="QROCrine">
 <script>try{var r=JSON.parse(localStorage.getItem("qrocrine_read")||"{}");if(r.fs)document.documentElement.style.setProperty("--fz",r.fs);if(r.th==="light"||r.th==="dark")document.documentElement.setAttribute("data-theme",r.th);}catch(e){}</script>
@@ -36,8 +37,8 @@
   --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.25);}
 :root[data-theme=dark],:root[data-theme=dark] body{color-scheme:dark}:root[data-theme=light]{color-scheme:light}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html{scroll-behavior:smooth;-webkit-text-size-adjust:100%;text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:Carlito,Calibri,"Segoe UI",system-ui,sans-serif;font-size:calc(17px*var(--fz,1));line-height:1.45;min-height:100vh;display:flex;flex-direction:column}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%;text-size-adjust:100%;scrollbar-gutter:stable}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Carlito,Calibri,"Segoe UI",system-ui,sans-serif;font-size:calc(17px*var(--fz,1));line-height:1.45;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
 a{color:var(--brand)}
 button{font:inherit;color:inherit}
 .hidden{display:none!important}
@@ -326,7 +327,41 @@ input[type=date],input[type=number]{font:inherit;font-size:calc(16px*var(--fz,1)
 .sr[data-k]{cursor:pointer}.sr-l{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sr-n{text-align:right;font-weight:700}.sr-n small{display:block;font-weight:400;color:var(--muted);font-size:calc(11.5px*var(--fz,1))}
 @media (hover:hover){.sr[data-k]:hover .sr-l{color:var(--brand)}.pres button:hover{transform:translateY(-2px)}}
-@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+/* Confort téléphone : pas de zoom sur les champs, cibles de 44 px, encoches */
+a,button,label,select,summary{touch-action:manipulation}
+:where(button,a,[tabindex]):focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+main{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
+.ans,.qt,.mq,.cm-b,.rp-b{overflow-wrap:break-word}
+@media (pointer:coarse){
+  input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{font-size:max(16px,calc(16px*var(--fz,1)))!important}
+  .btn,.tog,select,input[type=text],input[type=email],input[type=password],input[type=search],input[type=number]{min-height:44px}
+  .chip{min-height:40px}
+  .sb{width:44px;height:44px}
+}
+.tabbar a{min-height:44px;justify-content:center}
+body.kb .tabbar{display:none!important}
+body.kb.authed main{padding-bottom:24px}
+/* Filtres repliables sur téléphone */
+.ffb{display:none}
+.ffn:empty{display:none}
+.ffn{min-width:22px;height:22px;padding:0 6px;border-radius:999px;background:var(--brand);color:var(--brand-ink);font-size:calc(13px*var(--fz,1));display:inline-flex;align-items:center;justify-content:center;margin-left:auto}
+@media (max-width:700px){
+  .ffb{display:flex;width:100%;justify-content:flex-start;margin-bottom:10px;font-weight:600}
+  .ffb[aria-expanded=true]{background:var(--soft)}
+  .fpan{display:none}
+  .fpan.open{display:block;animation:qIn .2s ease both}
+}
+/* Bouton Suivant toujours à portée du pouce */
+.pn.sticky{position:sticky;bottom:12px;z-index:12;padding:8px;margin:12px -8px 0;border-radius:16px;background:color-mix(in srgb,var(--bg) 86%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+@media (max-width:700px){.pn.sticky{bottom:calc(66px + env(safe-area-inset-bottom))}body.kb .pn.sticky{bottom:8px}}
+/* Aide des raccourcis clavier, seulement sur ordinateur */
+.kbw{display:none;margin-top:10px;text-align:right}
+@media (pointer:fine) and (min-width:701px){.kbw{display:block}}
+.kbb{background:none;border:0;color:var(--muted);font-size:calc(14px*var(--fz,1));cursor:pointer;padding:6px}
+.kbp{text-align:left;margin-top:6px;padding:12px 16px;font-size:calc(15px*var(--fz,1))}
+.kbp ul{margin:6px 0 0;padding-left:18px}.kbp li{margin:3px 0}
+kbd{font-family:inherit;font-size:.85em;border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:0 5px;background:var(--surface)}
 
 /* Outils */
 .tgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media (max-width:760px){.tgrid{grid-template-columns:1fr}}
@@ -446,16 +481,16 @@ input[type=date],input[type=number]{font:inherit;font-size:calc(16px*var(--fz,1)
 </div></header>
 <main id="app"><div class="spin"></div></main>
 <footer>QROCrine · gratuit, sans publicité, pour le partage de la science.<div class="fq" title="« Par une langue qui questionne et un cœur qui comprend »"><span lang="ar" dir="rtl">بلسانٍ سؤول وقلبٍ عقول</span> · Ibn ʿAbbās</div><div class="dua" lang="ar" dir="rtl">لا تنسوني من صالح دعائكم</div></footer>
-<nav class="tabbar hidden" id="tabbar">
-  <a href="#/accueil" data-r="accueil"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Accueil</a>
-  <a href="#/cartes" data-r="cartes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="14" height="16" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v14"/></svg>QROC</a>
-  <a href="#/qcm" data-r="qcm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l1.5 1.5L11 8M7 15l1.5 1.5L11 14M14 9h4M14 15h4"/></svg>QCM</a>
-  <a href="#/dossiers" data-r="dossiers"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h10l6 6v10a1 1 0 0 1-1 1H4z"/><path d="M14 4v6h6M8 14h8M8 18h5"/></svg>Dossiers</a>
-  <a href="#/examen" data-r="examen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg>Examen</a>
-  <a href="#/outils" data-r="outils"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M8 6h8M8 11h2M12 11h2M16 11v6M8 15h2M12 15h2M8 19h2M12 19h2"/></svg>Outils</a>
-  <a href="#/profil" data-r="profil"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>Profil</a>
+<nav class="tabbar hidden" id="tabbar" aria-label="Navigation principale">
+  <a href="#/accueil" data-r="accueil"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Accueil</a>
+  <a href="#/cartes" data-r="cartes"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="14" height="16" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v14"/></svg>QROC</a>
+  <a href="#/qcm" data-r="qcm"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l1.5 1.5L11 8M7 15l1.5 1.5L11 14M14 9h4M14 15h4"/></svg>QCM</a>
+  <a href="#/dossiers" data-r="dossiers"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h10l6 6v10a1 1 0 0 1-1 1H4z"/><path d="M14 4v6h6M8 14h8M8 18h5"/></svg>Dossiers</a>
+  <a href="#/examen" data-r="examen"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg>Examen</a>
+  <a href="#/outils" data-r="outils"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M8 6h8M8 11h2M12 11h2M16 11v6M8 15h2M12 15h2M8 19h2M12 19h2"/></svg>Outils</a>
+  <a href="#/profil" data-r="profil"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>Profil</a>
 </nav>
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="config.js"></script>
 <script src="data.js"></script>
 <script type="module" src="app.js"></script>

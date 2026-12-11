@@ -48,6 +48,38 @@ function fmt(t) {
   }
   return o;
 }
+/* Confort : vibration légère, défilement doux, glisser, filtres repliables */
+const RM = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const buzz = ok => { try { if (navigator.vibrate && !RM()) navigator.vibrate(ok ? 12 : [18, 70, 18]); } catch (e) { } };
+const HDR = () => { const t = document.querySelector('.top'); return t ? t.getBoundingClientRect().height : 60; };
+function reveal(el) { if (!el) return; const r = el.getBoundingClientRect(), bot = innerHeight - (innerWidth <= 700 ? 140 : 90);
+  if (r.top < HDR() + 8 || r.top > bot) window.scrollTo({ top: Math.max(0, scrollY + r.top - HDR() - 12), behavior: RM() ? 'auto' : 'smooth' }); }
+function toStage(id) { const el = $(id); if (!el) return; const r = el.getBoundingClientRect(); if (r.top < HDR() + 4) window.scrollTo({ top: Math.max(0, scrollY + r.top - HDR() - 10), behavior: 'auto' }); }
+function swipe(stageId, fn) {
+  let s = null;
+  const ok = t => { const st = $(stageId); return st && st.contains(t) && !t.closest('.tw,textarea,input,select,.cpanel,.it-p,.cm-b'); };
+  document.addEventListener('touchstart', e => { s = e.touches.length === 1 && ok(e.target) ? { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() } : null; }, { passive: true });
+  document.addEventListener('touchmove', e => { if (s && Math.abs(e.touches[0].clientY - s.y) > 30) s = null; }, { passive: true });
+  document.addEventListener('touchend', e => { if (!s) return; const dx = e.changedTouches[0].clientX - s.x, dy = e.changedTouches[0].clientY - s.y, dt = Date.now() - s.t; s = null;
+    const sel = window.getSelection && String(window.getSelection()); if (sel) return;
+    if (Math.abs(dx) > 70 && Math.abs(dx) > 2 * Math.abs(dy) && dt < 700) fn(dx < 0 ? 1 : -1); }, { passive: true });
+}
+const fBtn = (id, pan) => `<button type="button" class="btn ffb" id="${id}" aria-expanded="false" aria-controls="${pan}">${'<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M7 12h10M10 18h4"/></svg>'}<span>Filtres et options</span><b class="ffn" id="${id}N"></b></button>`;
+function fBind(id, pan) { const b = $(id); if (b) b.onclick = () => { const p = $(pan), o = !p.classList.contains('open'); p.classList.toggle('open', o); b.setAttribute('aria-expanded', o); }; }
+function fCount(id, n) { const e = $(id + 'N'); if (e) { e.textContent = n ? String(n) : ''; e.setAttribute('aria-label', n ? n + ' filtre' + (n > 1 ? 's' : '') + ' actif' + (n > 1 ? 's' : '') : ''); } }
+const LENS = [['all', 'Toute la sélection'], ['10', 'Série de 10'], ['20', 'Série de 20'], ['40', 'Série de 40']];
+const lenOpts = (cur, per) => LENS.map(([v, l]) => `<option value="${v}"${String(cur || 'all') === v ? ' selected' : ''}>${l}${v === 'all' ? '' : ' · ≈ ' + Math.round(+v * per) + ' min'}</option>`).join('');
+/* série : N questions à partir de la première jamais faite, dans l'ordre choisi */
+function serPick(items, n, key) {
+  const G = []; items.forEach(x => { const g = key(x); if (!G.length || G[G.length - 1].k !== g) G.push({ k: g, v: [x] }); else G[G.length - 1].v.push(x); });
+  let i = G.findIndex(g => g.v.some(x => !progress[x.id])); if (i < 0) i = 0;
+  const out = []; for (let j = 0; j < G.length && out.length < n; j++) out.push(...G[(i + j) % G.length].v);
+  return out.map(x => x.id);
+}
+/* Clavier du téléphone ouvert : on masque la barre d'onglets pour libérer la place */
+const isField = t => t && (t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || (t.tagName === 'INPUT' && !/^(checkbox|radio|button|submit|range)$/.test(t.type)));
+document.addEventListener('focusin', e => { if (isField(e.target) && matchMedia('(pointer:coarse)').matches) document.body.classList.add('kb'); });
+document.addEventListener('focusout', () => setTimeout(() => { if (!isField(document.activeElement)) document.body.classList.remove('kb'); }, 80));
 let tt; function toast(t, ms) { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => e.classList.remove('on'), ms || 2200); }
 const local = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } syncMark(k); } };
 
@@ -438,12 +470,23 @@ function vHome() {
     const s1 = Object.assign({ spe: 'all', year: 'all', cours: [], star: 'all', status: 'all' }, st0); if (!Array.isArray(s1.cours)) s1.cours = [];
     if (s1.status === 'due' && !srsOn()) s1.status = 'all';
     s1.cours = s1.cours.filter(k => CARDS.some(c => c.k === k)); if (scoped()) { s1.spe = 'all'; s1.year = 'all'; }
-    const n1 = selCards(s1).length;
+    const n1 = s1.retry ? 0 : Array.isArray(s1.ser) && +s1.len > 0 ? s1.ser.length : selCards(s1).length;
     if (n1 && s1.pos < n1) {
       const lab = s1.cours.length === 1 ? CARDS.find(c => c.k === s1.cours[0]).cn : s1.cours.length > 1 ? `${s1.cours.length} cours` : s1.spe !== 'all' ? MODS[s1.spe][0] : 'Tout le programme';
-      sugg.push(`<div class="sg"><div><b>Reprendre</b><div class="muted">${esc(lab)}, carte ${s1.pos + 1}/${n1}</div></div><a class="btn pri" href="#/cartes">Reprendre</a></div>`);
+      sugg.push(`<div class="sg"><div><b>Continuer mes QROC</b><div class="muted">${esc(lab)}, carte ${s1.pos + 1}/${n1}</div></div><a class="btn pri" href="#/cartes">Continuer</a></div>`);
     }
   }
+  const q0 = local.get('qrocrine_qcm_state', null);
+  if (q0 && q0.pos > 0 && !q0.retry) {
+    const q1 = Object.assign({ spe: 'all', year: 'all', cours: [], star: 'all', status: 'all', kind: 'all' }, q0); if (!Array.isArray(q1.cours)) q1.cours = [];
+    if (q1.status === 'due' && !srsOn()) q1.status = 'all'; if (scoped()) { q1.spe = 'all'; q1.year = 'all'; }
+    const n2 = Array.isArray(q1.ser) && +q1.len > 0 ? q1.ser.length : selQcm(q1).length;
+    if (n2 && q1.pos < n2) { const lab = q1.cours.length === 1 ? (QCMS.find(c => c.k === q1.cours[0]) || {}).cn || 'Mes cours' : q1.cours.length > 1 ? `${q1.cours.length} cours` : q1.spe !== 'all' ? MODS[q1.spe][0] : 'Tout le programme';
+      sugg.push(`<div class="sg"><div><b>Continuer mes QCM</b><div class="muted">${esc(lab)}, QCM ${q1.pos + 1}/${n2}</div></div><a class="btn pri" href="#/qcm">Continuer</a></div>`); }
+  }
+  const lc0 = CASES.find(c => c.id === local.get(uk('qrocrine_last_case'), null));
+  if (lc0) { const ks = caseIds(lc0), dn0 = ks.filter(k => progress[k]).length;
+    if (dn0 && dn0 < ks.length) sugg.push(`<div class="sg"><div><b>Continuer le dossier</b><div class="muted">${esc(lc0.title)}, ${dn0}/${ks.length} questions faites</div></div><a class="btn pri" href="#/dossier/${esc(lc0.id)}" data-goto="${esc(ks.find(k => !progress[k]))}">Continuer</a></div>`); }
   if (srsOn()) { const nd = CARDS.filter(c => dueSet().has(c.id)).length;
     sugg.push(nd ? `<div class="sg"><div><b>À revoir aujourd'hui : ${nd}</b><div class="muted">Révision espacée</div></div><a class="btn" href="#/cartes" id="goDue">Commencer</a></div>`
       : `<div class="sg"><div><b>À revoir aujourd'hui : 0</b><div class="muted">Rien d'autre à revoir pour l'instant.</div></div></div>`); }
@@ -473,6 +516,7 @@ function vHome() {
   const du = $('goDue'); if (du) du.onclick = () => local.set('qrocrine_cards_state', Object.assign(local.get('qrocrine_cards_state', {}), { spe: 'all', year: 'all', cours: [], star: 'all', status: 'due', pos: 0 }));
   const wb = $('goWeak'); if (wb) wb.onclick = () => { const o = CARDS.find(c => c.k === wk); local.set('qrocrine_cards_state', Object.assign(local.get('qrocrine_cards_state', {}), { spe: o.m, year: String(o.y), cours: [wk], star: 'all', status: 'all', pos: 0 })); };
   $('goGarde').onclick = () => startGarde('all'); bindQdj();
+  app.querySelectorAll('[data-goto]').forEach(l => l.addEventListener('click', () => { try { sessionStorage.setItem('qrocrine_goto', l.dataset.goto); } catch (e) { } }));
   const mk = $('goMKo'); if (mk) mk.onclick = () => local.set('qrocrine_qcm_state', Object.assign(local.get('qrocrine_qcm_state', {}), { status: 'ko', pos: 0, retry: null }));
   const gp = $('goPlan'); if (gp && pt && pt.ks) gp.onclick = () => local.set('qrocrine_cards_state', Object.assign(local.get('qrocrine_cards_state', {}), { spe: 'all', year: 'all', cours: pt.ks, star: 'all', status: 'all', pos: 0, retry: null }));
 }
@@ -539,29 +583,33 @@ function bindQdj() {
 /* ───────── QROC ───────── */
 let cs, list = [], open = false, done = false, draft = '', sess = {}, okRun = 0; let keepRetry = false;
 function vCards() {
-  cs = Object.assign({ spe: 'all', year: 'all', cours: 'all', star: 'all', status: 'all', q: '', shuffle: false, seed: 1, write: false, pos: 0 }, local.get('qrocrine_cards_state', {}));
+  cs = Object.assign({ spe: 'all', year: 'all', cours: 'all', star: 'all', status: 'all', q: '', shuffle: false, seed: 1, write: false, pos: 0, len: 'all', ser: null }, local.get('qrocrine_cards_state', {}));
+  if (!LENS.some(l => l[0] === String(cs.len))) cs.len = 'all';
   if (!MODS[cs.spe] || scoped()) cs.spe = 'all';
   if (!Array.isArray(cs.cours)) cs.cours = (cs.cours && cs.cours !== 'all') ? [cs.cours] : []; if (!['all', '1', '2'].includes(cs.year) || scoped()) cs.year = 'all';
   cs.q = ''; if (!keepRetry || !Array.isArray(cs.retry)) { cs.retry = null; cs.rlab = null; } keepRetry = false; open = false; done = false; draft = ''; sess = {}; okRun = 0;
   if (cs.garde && !(Array.isArray(cs.retry) && cs.garde > Date.now() - 1)) { endGarde(); }
   if (cs.status === 'due' && !srsOn()) cs.status = 'all';
   app.innerHTML = `<div class="stats"><button type="button" class="card stat ok" data-st="ok"><b id="sOk">0</b><span>sues</span></button><button type="button" class="card stat ko" data-st="ko"><b id="sKo">0</b><span>à revoir</span></button><button type="button" class="card stat" data-st="new"><b id="sNew">0</b><span>jamais vues</span></button></div>
+  ${fBtn('fBtn', 'fPan')}<div class="fpan" id="fPan">
   <div class="chips" id="chips"${scoped() ? ' hidden' : ''}>${[['all', 'Tout'], ...Object.keys(MODS).map(k => [k, MODS[k][0]])].map(([k, v]) => `<button class="chip${cs.spe === k ? ' on' : ''}" data-v="${k}">${v}</button>`).join('')}</div>
   <div class="ctrl"><select id="fYear" aria-label="Année"${scoped() ? ' hidden' : ''}><option value="all">Toutes les années</option><option value="1">1re année</option><option value="2">2e année</option></select>
    <button type="button" class="sel" id="fCours" aria-label="Cours"></button></div>
   <div class="card cpanel" id="cPanel" hidden></div>
   <div class="ctrl"><select id="fStar" aria-label="Priorité"><option value="all">Toutes les priorités</option><option value="3">★★★ seulement</option><option value="2">★★ et ★★★</option></select>
-   <select id="fStatus" aria-label="Statut"><option value="all">Toutes les cartes</option><option value="new">Jamais vues</option><option value="ko">À revoir</option><option value="ok">Sues</option><option value="fav">Favoris</option>${srsOn() ? '<option value="due">À revoir aujourd\'hui</option>' : ''}</select></div>
-  <div class="ctrl"><input type="search" id="fSearch" placeholder="Rechercher (ex. Kallmann, FIB-4, finérénone)">
-   <button class="tog${cs.shuffle ? ' on' : ''}" id="shuffle">Mélanger</button><button class="tog${cs.write ? ' on' : ''}" id="write">Écrire ma réponse</button><button class="tog" type="button" id="garde" title="10 questions ★★★ mélangées, 10 minutes">Mode garde</button></div>
+   <select id="fStatus" aria-label="Statut"><option value="all">Toutes les cartes</option><option value="new">Jamais vues</option><option value="ko">À revoir</option><option value="ok">Sues</option><option value="fav">Favoris</option>${srsOn() ? '<option value="due">À revoir aujourd\'hui</option>' : ''}</select>
+   <select id="fLen" aria-label="Longueur de la série">${lenOpts(cs.len, 1)}</select></div>
+  <div class="ctrl"><input type="search" id="fSearch" aria-label="Rechercher dans les QROC" placeholder="Rechercher (ex. Kallmann, FIB-4, finérénone)">
+   <button class="tog${cs.shuffle ? ' on' : ''}" id="shuffle">Mélanger</button><button class="tog${cs.write ? ' on' : ''}" id="write">Écrire ma réponse</button><button class="tog" type="button" id="garde" title="10 questions ★★★ mélangées, 10 minutes">Mode garde</button></div></div>
   <div class="meta"><span id="count"></span><span id="score"></span></div><div class="bar" id="bar" style="margin-bottom:12px"></div>
   <div id="stage"></div>
-  <div class="pn"><button class="btn" id="prev">← Précédente</button><button class="btn" id="next">Suivante →</button></div>`;
+  <div class="pn sticky"><button class="btn" id="prev">← Précédente</button><button class="btn pri" id="next">Suivante →</button></div>${kbHelp('c')}`;
   document.querySelectorAll('#chips .chip').forEach(b => b.onclick = () => { cs.spe = b.dataset.v; document.querySelectorAll('#chips .chip').forEach(x => x.classList.toggle('on', x === b)); themes(); refilter(); });
   $('fYear').value = cs.year; $('fYear').onchange = e => { cs.year = e.target.value; themes(); refilter(); };
   $('fCours').onclick = () => { const pn = $('cPanel'); pn.hidden = !pn.hidden; if (!pn.hidden) coursPanel(); };
   $('fStar').value = cs.star || 'all'; $('fStar').onchange = e => { cs.star = e.target.value; refilter(); };
   $('fStatus').value = cs.status; $('fStatus').onchange = e => { cs.status = e.target.value; refilter(); };
+  $('fLen').onchange = e => { cs.len = e.target.value; refilter(); }; fBind('fBtn', 'fPan'); kbBind();
   document.querySelectorAll('.stat[data-st]').forEach(t => t.onclick = () => { cs.status = cs.status === t.dataset.st ? 'all' : t.dataset.st; $('fStatus').value = cs.status; refilter(); });
   let tm; $('fSearch').oninput = e => { clearTimeout(tm); tm = setTimeout(() => { cs.q = e.target.value; refilter(); }, 180); };
   $('shuffle').onclick = () => { cs.shuffle = !cs.shuffle; cs.seed = Math.floor(Math.random() * 1e5) + 1; $('shuffle').classList.toggle('on', cs.shuffle); refilter(); };
@@ -601,19 +649,24 @@ function build() {
   if (cs.retry) { list = cs.retry.map(id => CARDS.find(c => c.id === id)).filter(Boolean); if (cs.pos >= list.length) cs.pos = 0; return; }
   list = selCards(cs).filter(c => !q || norm(c.q + ' ' + c.a.replace(/\*\*/g, '') + ' ' + c.cn).includes(q));
   if (cs.shuffle) { const r = rnd(cs.seed); for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1));[list[i], list[j]] = [list[j], list[i]]; } }
+  if (+cs.len > 0 && !q) {
+    const S = Array.isArray(cs.ser) ? cs.ser.map(id => CARDS.find(c => c.id === id)).filter(Boolean) : [];
+    if (S.length && S.length === cs.ser.length) list = S; else { cs.ser = serPick(list, +cs.len, c => c.id); cs.pos = 0; list = cs.ser.map(id => CARDS.find(c => c.id === id)); }
+  } else cs.ser = null;
   if (cs.pos >= list.length) cs.pos = 0;
 }
-function refilter() { cs.pos = 0; cs.retry = null; cs.rlab = null; open = false; done = false; draft = ''; sess = {}; okRun = 0; build(); render(); }
+function refilter() { cs.pos = 0; cs.ser = null; cs.retry = null; cs.rlab = null; open = false; done = false; draft = ''; sess = {}; okRun = 0; build(); render(); }
 function render() {
   if (!$('stage')) return;
   local.set('qrocrine_cards_state', Object.assign({}, cs, { q: '' }));
+  fCount('fBtn', (cs.spe !== 'all') + (cs.year !== 'all') + (cs.cours.length ? 1 : 0) + (cs.star !== 'all') + (cs.status !== 'all') + (+cs.len > 0) + (cs.q ? 1 : 0) + (cs.shuffle ? 1 : 0));
   document.querySelectorAll('.stat[data-st]').forEach(t => t.classList.toggle('on', t.dataset.st === cs.status));
   const b = counts(baseCards().map(c => c.id)); $('sOk').textContent = b.ok; $('sKo').textContent = b.ko; $('sNew').textContent = b.n - b.ok - b.ko;
   const n = list.length, lc = counts(list.map(c => c.id));
   $('bar').innerHTML = n ? `<i style="width:${lc.ok / n * 100}%;background:var(--ok)"></i><i style="width:${lc.ko / n * 100}%;background:var(--ko)"></i>` : '';
   $('score').textContent = (lc.ok + lc.ko) ? `${Math.round(lc.ok / (lc.ok + lc.ko) * 100)} % de réussite` : '';
   if (cs.garde && $('count')) document.body.classList.add('in-garde'); else document.body.classList.remove('in-garde');
-  $('count').textContent = n ? (done ? `${n} cartes terminées` : `${cs.retry ? (cs.rlab || 'Mes erreurs') + ' · ' : ''}Carte ${cs.pos + 1} sur ${n}`) : '0 carte';
+  $('count').textContent = n ? (done ? `${n} cartes terminées` : `${cs.retry ? (cs.rlab || 'Mes erreurs') + ' · ' : cs.ser ? 'Série · ' : ''}Carte ${cs.pos + 1} sur ${n}`) : '0 carte';
   $('prev').disabled = !n || done || cs.pos === 0; $('next').disabled = !n || done || cs.pos === n - 1;
   const st = $('stage');
   if (!n && !(done && Object.keys(sess).length)) { st.innerHTML = '<div class="card qcard end"><h2>Aucune carte</h2><p class="muted">Aucune carte ne correspond à ces filtres.</p></div>'; return; }
@@ -622,7 +675,7 @@ function render() {
     const adv = !ids.length ? '' : pct >= 80 ? 'Très solide. Passe à un autre cours, ou resserre sur les ★★★.' : pct >= 50 ? 'Bonne base. Reprends tes erreurs maintenant, tant qu\'elles sont fraîches.' : 'Ces notions demandent une relecture : refais tes erreurs, puis relis les réponses détaillées.';
     st.innerHTML = `<div class="card qcard end bilan"><h2>${cs.retry ? (cs.rlab ? 'Série terminée' : 'Erreurs reprises') : 'Série terminée'}</h2>
      ${ids.length ? `<div class="bil"><b>${pct} %</b><span>de réussite</span></div><p class="muted" style="margin:0">${so} sue${so > 1 ? 's' : ''} · ${sk.length} à revoir · ${ids.length} carte${ids.length > 1 ? 's' : ''} jugée${ids.length > 1 ? 's' : ''}</p><p style="margin:4px 0 0">${adv}</p>` : `<p class="muted">${lc.ok} sues · ${lc.ko} à revoir</p>`}
-     <div class="cta">${sk.length ? `<button class="btn pri" id="retry">Refaire mes erreurs (${sk.length})</button>` : ''}<button class="btn" id="again">${cs.garde ? 'Retour à ma série' : 'Nouvelle série'}</button>${cs.garde ? '<button class="btn" id="garde2">Nouveau mode garde</button>' : ''}</div></div>`;
+     <div class="cta">${sk.length ? `<button class="btn pri" id="retry">Refaire mes erreurs (${sk.length})</button>` : ''}<button class="btn${sk.length ? '' : ' pri'}" id="again">${cs.garde ? 'Retour à ma série' : 'Nouvelle série'}</button>${cs.garde ? '<button class="btn" id="garde2">Nouveau mode garde</button>' : ''}</div></div>`;
     clearInterval(gTimer); const gt = $('gtime'); if (gt) gt.remove();
     if (cs.garde) { $('garde2').onclick = () => { const sp = cs.gspe || 'all'; endGarde(); startGarde(sp); };
       $('again').onclick = () => { endGarde(); vCards(); toast('Retour à ta série habituelle'); };
@@ -644,8 +697,8 @@ function render() {
   if (open) { $('jOk').onclick = () => judge('ok'); $('jKo').onclick = () => judge('ko'); bindCm(st); }
   bindTools(st);
 }
-function flip() { if (!list.length || done) return; open = !open; render(); }
-function move(d) { if (!list.length || done) return; const n = cs.pos + d; if (n < 0 || n >= list.length) return; cs.pos = n; open = false; draft = ''; render(); }
+function flip() { if (!list.length || done) return; open = !open; render(); if (open) reveal(document.querySelector('#stage .ans')); }
+function move(d) { if (!list.length || done) return; const n = cs.pos + d; if (n < 0 || n >= list.length) return; cs.pos = n; open = false; draft = ''; render(); toStage('stage'); }
 function judge(v) {
   const c = list[cs.pos]; setStatus(c.id, v); srsUpdate(c.id, v); bumpDaily(); logJ(c.k, v === 'ok'); sess[c.id] = v; open = false; draft = '';
   const ms = v === 'ok' && milestone(c);
@@ -653,16 +706,14 @@ function judge(v) {
   if (cs.retry) { if (cs.pos < list.length - 1) cs.pos++; else done = true; }
   else if (cs.status === 'due' || (cs.status !== 'all' && cs.status !== 'fav' && cs.status !== v)) { build(); if (cs.pos >= list.length) { done = true; cs.pos = Math.max(0, list.length - 1); } }
   else if (cs.pos < list.length - 1) cs.pos++; else done = true;
-  render();
+  render(); toStage('stage');
 }
 document.addEventListener('keydown', e => {
-  if (!$('stage')) return; const tg = e.target.tagName; if (tg === 'TEXTAREA' || tg === 'INPUT' || tg === 'SELECT') return;
+  if (!$('stage')) return; if (e.metaKey || e.ctrlKey || e.altKey) return; const tg = e.target.tagName; if (tg === 'TEXTAREA' || tg === 'INPUT' || tg === 'SELECT') return;
   if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); flip(); } else if (e.key === 'ArrowRight') move(1); else if (e.key === 'ArrowLeft') move(-1);
   else if (open && e.key === '1') judge('ok'); else if (open && e.key === '2') judge('ko');
 });
-let x0 = null;
-document.addEventListener('touchstart', e => { if ($('stage') && $('stage').contains(e.target)) x0 = e.touches[0].clientX; }, { passive: true });
-document.addEventListener('touchend', e => { if (x0 === null) return; const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 70) move(dx < 0 ? 1 : -1); x0 = null; }, { passive: true });
+swipe('stage', d => move(d));
 
 /* ───────── QCM ───────── */
 let mst, mlist = [], msel = new Set(), mval = false, mopen = false, mdraft = '', msess = {}, mdone = false, mCasOpen = new Set(), mKeep = false;
@@ -703,31 +754,35 @@ function mOrder(items) {
   return mGroups(items.slice().sort((a, b) => idx.get(a.id) - idx.get(b.id))).sort((a, b) => ordK(a[0]) - ordK(b[0]) || idx.get(a[0].id) - idx.get(b[0].id));
 }
 function vQcm() {
-  mst = Object.assign({ spe: 'all', year: 'all', cours: [], star: 'all', status: 'all', kind: 'all', q: '', shuffle: false, seed: 1, pos: 0, retry: null, rlab: null }, local.get('qrocrine_qcm_state', {}));
+  mst = Object.assign({ spe: 'all', year: 'all', cours: [], star: 'all', status: 'all', kind: 'all', q: '', shuffle: false, seed: 1, pos: 0, retry: null, rlab: null, len: 'all', ser: null }, local.get('qrocrine_qcm_state', {}));
+  if (!LENS.some(l => l[0] === String(mst.len))) mst.len = 'all';
   if (!MODS[mst.spe] || scoped()) mst.spe = 'all'; if (!['all', '1', '2'].includes(mst.year) || scoped()) mst.year = 'all';
   if (!Array.isArray(mst.cours)) mst.cours = []; if (!['all', 'iso', 'cas'].includes(mst.kind)) mst.kind = 'all';
   if (mst.status === 'due' && !srsOn()) mst.status = 'all';
   mst.q = ''; if (!mKeep || !Array.isArray(mst.retry)) { mst.retry = null; mst.rlab = null; } mKeep = false;
   msel = new Set(); mval = false; mopen = false; mdraft = ''; msess = {}; mdone = false; mCasOpen = new Set(); mstreak = 0; mbest = 0; mt0 = 0;
   app.innerHTML = `<div class="stats"><button type="button" class="card stat ok" data-st="ok"><b id="mOk">0</b><span>réussis</span></button><button type="button" class="card stat ko" data-st="ko"><b id="mKo">0</b><span>à revoir</span></button><button type="button" class="card stat" data-st="new"><b id="mNew">0</b><span>jamais faits</span></button></div>
+  ${fBtn('mfBtn', 'mfPan')}<div class="fpan" id="mfPan">
   <div class="chips" id="mChips"${scoped() ? ' hidden' : ''}>${[['all', 'Tout'], ...Object.keys(MODS).map(k => [k, MODS[k][0]])].map(([k, v]) => `<button class="chip${mst.spe === k ? ' on' : ''}" data-v="${k}">${v}</button>`).join('')}</div>
   <div class="ctrl"><select id="mYear" aria-label="Année"${scoped() ? ' hidden' : ''}><option value="all">Toutes les années</option><option value="1">1re année</option><option value="2">2e année</option></select>
    <button type="button" class="sel" id="mCours" aria-label="Cours"></button></div>
   <div class="card cpanel" id="mPanel" hidden></div>
   <div class="ctrl"><select id="mKind" aria-label="Type"><option value="all">Tous les QCM</option><option value="iso">QCM isolés</option><option value="cas">QCM sur cas cliniques</option></select>
    <select id="mStar" aria-label="Priorité"><option value="all">Toutes les priorités</option><option value="3">★★★ seulement</option><option value="2">★★ et ★★★</option></select>
-   <select id="mStatus" aria-label="Statut"><option value="all">Tous les QCM</option><option value="new">Jamais faits</option><option value="ko">À revoir</option><option value="ok">Réussis</option><option value="fav">Favoris</option>${srsOn() ? '<option value="due">À revoir aujourd\'hui</option>' : ''}</select></div>
-  <div class="ctrl"><input type="search" id="mSearch" placeholder="Rechercher (ex. insulinome, gastroparésie)">
-   <button class="tog${mst.shuffle ? ' on' : ''}" id="mShuffle">Mélanger</button></div>
+   <select id="mStatus" aria-label="Statut"><option value="all">Tous les QCM</option><option value="new">Jamais faits</option><option value="ko">À revoir</option><option value="ok">Réussis</option><option value="fav">Favoris</option>${srsOn() ? '<option value="due">À revoir aujourd\'hui</option>' : ''}</select>
+   <select id="mLen" aria-label="Longueur de la série">${lenOpts(mst.len, 1)}</select></div>
+  <div class="ctrl"><input type="search" id="mSearch" aria-label="Rechercher dans les QCM" placeholder="Rechercher (ex. insulinome, gastroparésie)">
+   <button class="tog${mst.shuffle ? ' on' : ''}" id="mShuffle">Mélanger</button></div></div>
   <div class="meta"><span id="mCount"></span><span id="mScore"></span></div><div class="bar" id="mBar" style="margin-bottom:12px"></div>
   <div id="mstage"></div>
-  <div class="pn"><button class="btn" id="mPrev">← Précédent</button><button class="btn" id="mNext">Suivant →</button></div>`;
+  <div class="pn sticky"><button class="btn" id="mPrev">← Précédent</button><button class="btn pri" id="mNext">Suivant →</button></div>${kbHelp('m')}`;
   app.querySelectorAll('#mChips .chip').forEach(b => b.onclick = () => { mst.spe = b.dataset.v; app.querySelectorAll('#mChips .chip').forEach(x => x.classList.toggle('on', x === b)); mThemes(); mRefilter(); });
   $('mYear').value = mst.year; $('mYear').onchange = e => { mst.year = e.target.value; mThemes(); mRefilter(); };
   $('mCours').onclick = () => { const p = $('mPanel'); p.hidden = !p.hidden; if (!p.hidden) mPanel(); };
   $('mKind').value = mst.kind; $('mKind').onchange = e => { mst.kind = e.target.value; mRefilter(); };
   $('mStar').value = mst.star; $('mStar').onchange = e => { mst.star = e.target.value; mRefilter(); };
   $('mStatus').value = mst.status; $('mStatus').onchange = e => { mst.status = e.target.value; mRefilter(); };
+  $('mLen').onchange = e => { mst.len = e.target.value; mRefilter(); }; fBind('mfBtn', 'mfPan'); kbBind();
   app.querySelectorAll('.stat[data-st]').forEach(t => t.onclick = () => { mst.status = mst.status === t.dataset.st ? 'all' : t.dataset.st; $('mStatus').value = mst.status; mRefilter(); });
   let tm; $('mSearch').oninput = e => { clearTimeout(tm); tm = setTimeout(() => { mst.q = e.target.value; mRefilter(); }, 180); };
   $('mShuffle').onclick = () => { mst.shuffle = !mst.shuffle; mst.seed = Math.floor(Math.random() * 1e5) + 1; $('mShuffle').classList.toggle('on', mst.shuffle); mRefilter(); };
@@ -751,19 +806,25 @@ function mBuild() {
   const q = norm(mst.q.trim());
   let G = mOrder(selQcm(mst).filter(c => !q || norm(c.q + ' ' + c.o.join(' ') + ' ' + c.e.replace(/\*\*/g, '') + ' ' + c.cn + ' ' + ((casOf(c) || {}).title || '')).includes(q)));
   if (mst.shuffle) { const r = rnd(mst.seed); for (let i = G.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [G[i], G[j]] = [G[j], G[i]]; } }
-  mlist = G.flat(); if (mst.pos >= mlist.length) mst.pos = 0;
+  mlist = G.flat();
+  if (+mst.len > 0 && !q) {
+    const S = Array.isArray(mst.ser) ? mst.ser.map(id => QCMS.find(c => c.id === id)).filter(Boolean) : [];
+    if (S.length && S.length === mst.ser.length) mlist = S; else { mst.ser = serPick(mlist, +mst.len, c => c.cas || c.id); mst.pos = 0; mlist = mst.ser.map(id => QCMS.find(c => c.id === id)); }
+  } else mst.ser = null;
+  if (mst.pos >= mlist.length) mst.pos = 0;
 }
-function mRefilter() { mst.pos = 0; mst.retry = null; mst.rlab = null; mReset(); msess = {}; mdone = false; mstreak = 0; mbest = 0; mt0 = 0; mBuild(); mRender(); }
+function mRefilter() { mst.pos = 0; mst.ser = null; mst.retry = null; mst.rlab = null; mReset(); msess = {}; mdone = false; mstreak = 0; mbest = 0; mt0 = 0; mBuild(); mRender(); }
 function mReset() { msel = new Set(); mval = false; mopen = false; mdraft = ''; }
 function mRender() {
   if (!$('mstage')) return;
   local.set('qrocrine_qcm_state', Object.assign({}, mst, { q: '' }));
+  fCount('mfBtn', (mst.spe !== 'all') + (mst.year !== 'all') + (mst.cours.length ? 1 : 0) + (mst.kind !== 'all') + (mst.star !== 'all') + (mst.status !== 'all') + (+mst.len > 0) + (mst.q ? 1 : 0) + (mst.shuffle ? 1 : 0));
   app.querySelectorAll('.stat[data-st]').forEach(t => t.classList.toggle('on', t.dataset.st === mst.status));
   const b = counts(mBase().map(c => c.id)); $('mOk').textContent = b.ok; $('mKo').textContent = b.ko; $('mNew').textContent = b.n - b.ok - b.ko;
   const n = mlist.length, lc = counts(mlist.map(c => c.id));
   $('mBar').innerHTML = n ? `<i style="width:${lc.ok / n * 100}%;background:var(--ok)"></i><i style="width:${lc.ko / n * 100}%;background:var(--ko)"></i>` : '';
   $('mScore').textContent = (lc.ok + lc.ko) ? `${Math.round(lc.ok / (lc.ok + lc.ko) * 100)} % de réussite` : '';
-  $('mCount').textContent = n ? (mdone ? `${n} QCM terminés` : `${mst.retry ? (mst.rlab || 'Mes erreurs') + ' · ' : ''}QCM ${mst.pos + 1} sur ${n}`) : '0 QCM';
+  $('mCount').textContent = n ? (mdone ? `${n} QCM terminés` : `${mst.retry ? (mst.rlab || 'Mes erreurs') + ' · ' : mst.ser ? 'Série · ' : ''}QCM ${mst.pos + 1} sur ${n}`) : '0 QCM';
   $('mPrev').disabled = !n || mdone || mst.pos === 0; $('mNext').disabled = !n || mdone || (mst.pos === n - 1 && !(mval || mopen));
   const st = $('mstage');
   if (!n && !(mdone && Object.keys(msess).length)) { st.innerHTML = '<div class="card qcard end"><h2>Aucun QCM</h2><p class="muted">Aucun QCM ne correspond à ces filtres.</p></div>'; return; }
@@ -774,7 +835,7 @@ function mRender() {
     st.innerHTML = `<div class="card qcard end bilan${p === 100 && ids.length ? ' perfect' : ''}"><h2>${p === 100 && ids.length ? 'Sans faute !' : 'Série terminée'}</h2>${ids.length ? `<div class="bil"><b>${p} %</b><span>de réussite</span></div><p class="muted" style="margin:0">${so} juste${so > 1 ? 's' : ''} · ${sk.length} à revoir · ${ids.length} QCM répondu${ids.length > 1 ? 's' : ''}</p>
       <div class="mstats"><span><b>${mbest}</b> meilleure série</span>${dur ? `<span><b>${mDur(dur)}</b> au total</span><span><b>${Math.max(1, Math.round(dur / 1000 / ids.length))} s</b> par QCM</span>` : ''}</div><p style="margin:4px 0 0">${adv}</p>` : ''}
      ${miss.length ? `<div class="mmiss"><b>À revoir</b><ol>${miss.slice(0, 12).map(q => `<li><span class="muted sm">${esc(q.cn)}</span>${inl(q.q)}</li>`).join('')}</ol>${miss.length > 12 ? `<div class="muted sm">et ${miss.length - 12} autre${miss.length - 12 > 1 ? 's' : ''}</div>` : ''}</div>` : ''}
-     <div class="cta">${sk.length ? `<button class="btn pri" id="mRetry">Refaire mes erreurs (${sk.length})</button>` : ''}<button class="btn" id="mAgain">Nouvelle série</button></div></div>`;
+     <div class="cta">${sk.length ? `<button class="btn pri" id="mRetry">Refaire mes erreurs (${sk.length})</button>` : ''}<button class="btn${sk.length ? '' : ' pri'}" id="mAgain">Nouvelle série</button></div></div>`;
     if (ids.length >= 5 && p >= 80 && mAnim === 'end') { mAnim = null; setTimeout(() => burst(st.querySelector('.bil'), p === 100 ? 70 : 40), 80); }
     if (sk.length) $('mRetry').onclick = () => { mst.retry = sk; mst.rlab = null; mst.pos = 0; mdone = false; msess = {}; mstreak = 0; mbest = 0; mt0 = 0; mReset(); mBuild(); mRender(); };
     $('mAgain').onclick = () => { if (mst.shuffle) mst.seed = Math.floor(Math.random() * 1e5) + 1; mRefilter(); };
@@ -794,7 +855,7 @@ function mRender() {
      ${mval ? `<div class="mverd ${ex ? 'ok' : 'ko'}">${ex ? `<span class="mtick" aria-hidden="true">✓</span> Juste${mstreak >= 3 ? `<span class="mstreak">${mstreak} d'affilée</span>` : ''}` : `Faux — ${good}/${c.c.length} bonne${c.c.length > 1 ? 's' : ''} réponse${c.c.length > 1 ? 's' : ''}${extra ? ` · ${extra} en trop` : ''}`}</div>
        <div class="muted sm">Réponse${c.c.length > 1 ? 's' : ''} juste${c.c.length > 1 ? 's' : ''} : <b style="color:var(--ink)">${c.c.map(i => LET[i]).join(', ')}</b></div>
        ${c.e ? `<div class="ans">${fmt(c.e)}</div>` : ''}${c.src ? `<div class="src">${esc(c.src)}</div>` : ''}${fiBtn(c)}
-       <div class="mact"><span class="muted sm">Corriger mon statut :</span><div class="self"><button class="sb ok${s === 'ok' ? ' on' : ''}" id="mjOk" title="Réussi">✓</button><button class="sb ko${s === 'ko' ? ' on' : ''}" id="mjKo" title="À revoir">✗</button></div><button class="btn pri" id="mGo" style="margin-left:auto">${mst.pos < n - 1 ? 'Suivant →' : 'Terminer la série'}</button></div>${cmBox(c.id)}`
+       <div class="mact"><span class="muted sm">Corriger mon statut :</span><div class="self"><button class="sb ok${s === 'ok' ? ' on' : ''}" id="mjOk" title="Réussi" aria-label="Marquer réussi">✓</button><button class="sb ko${s === 'ko' ? ' on' : ''}" id="mjKo" title="À revoir" aria-label="Marquer à revoir">✗</button></div><button class="btn pri" id="mGo" style="margin-left:auto">${mst.pos < n - 1 ? 'Suivant →' : 'Terminer la série'}</button></div>${cmBox(c.id)}`
       : `<div class="mact"><button class="btn pri big" id="mVal"${msel.size ? '' : ' disabled'}>Valider</button><span class="muted sm">${one ? 'Une seule bonne réponse.' : 'Une ou plusieurs réponses justes.'}</span></div>`}`;
   } else {
     body = `<div class="muted sm" style="margin-bottom:4px">Question ouverte</div><textarea id="mDraft" placeholder="Écris ta réponse (facultatif)…">${esc(mdraft)}</textarea>
@@ -811,7 +872,7 @@ function mRender() {
   const cd = st.querySelector('.mcas'); if (cd) cd.ontoggle = () => { if (cd.open) mCasOpen.add(cas.id); else mCasOpen.delete(cas.id); };
   st.querySelectorAll('.mo:not([disabled])').forEach(bt => bt.onclick = () => mToggle(+bt.dataset.i));
   const V = $('mVal'); if (V) V.onclick = mValidate;
-  const S = $('mShow'); if (S) S.onclick = () => { mopen = true; mRender(); };
+  const S = $('mShow'); if (S) S.onclick = () => { mopen = true; mRender(); reveal(document.querySelector('#mstage .ans')); };
   const D = $('mDraft'); if (D) D.oninput = e => mdraft = e.target.value;
   const jo = $('mjOk'), jk = $('mjKo');
   if (jo) jo.onclick = () => mJudge('ok'); if (jk) jk.onclick = () => mJudge('ko');
@@ -827,22 +888,30 @@ function mRecord(c, v) {
 }
 function mValidate() {
   const c = mlist[mst.pos]; if (!c || mval || !msel.size) return;
-  mval = true; mRecord(c, mExact([...msel], c.c) ? 'ok' : 'ko'); mAnim = c.id; mRender();
+  const ok = mExact([...msel], c.c); mval = true; mRecord(c, ok ? 'ok' : 'ko'); mAnim = c.id; mRender(); buzz(ok);
+  reveal(document.querySelector('#mstage .mverd'));
 }
 function mJudge(v) { const c = mlist[mst.pos]; if (!c) return; mRecord(c, v); mRender(); }
 function mMove(d) {
   if (!mlist.length || mdone) return; const n = mst.pos + d;
   if (d > 0 && n >= mlist.length) { if (mval || mopen) { mdone = true; mAnim = 'end'; mRender(); } return; }
-  if (n < 0) return; mst.pos = n; mReset(); mRender(); window.scrollTo(0, Math.min(window.scrollY, 0));
+  if (n < 0) return; mst.pos = n; mReset(); mRender(); toStage('mstage');
 }
 document.addEventListener('keydown', e => {
-  if (!$('mstage') || mdone) return; const tg = e.target.tagName; if (tg === 'TEXTAREA' || tg === 'INPUT' || tg === 'SELECT') return;
+  if (!$('mstage') || mdone) return; if (e.metaKey || e.ctrlKey || e.altKey) return; const tg = e.target.tagName; if (tg === 'TEXTAREA' || tg === 'INPUT' || tg === 'SELECT') return;
   const c = mlist[mst.pos]; if (!c) return; const k = e.key;
   if (/^[1-8]$/.test(k) && c.o.length && !mval) { e.preventDefault(); mToggle(+k - 1); }
   else if (/^[a-hA-H]$/.test(k) && c.o.length && !mval && !e.metaKey && !e.ctrlKey) { e.preventDefault(); mToggle(LET.indexOf(k.toUpperCase())); }
   else if (k === 'Enter') { e.preventDefault(); if (c.o.length && !mval) mValidate(); else if (!c.o.length && !mopen) { mopen = true; mRender(); } else mMove(1); }
   else if (k === 'ArrowRight') mMove(1); else if (k === 'ArrowLeft') mMove(-1);
 });
+swipe('mstage', d => mMove(d));
+/* Aide des raccourcis clavier (ordinateur) */
+const kbHelp = w => `<div class="kbw"><button type="button" class="kbb" id="kbB" aria-expanded="false" aria-controls="kbP">Raccourcis clavier <kbd>?</kbd></button><div class="card kbp" id="kbP" hidden><b>Raccourcis clavier</b><ul>${w === 'm'
+  ? '<li><kbd>A</kbd> à <kbd>E</kbd> ou <kbd>1</kbd> à <kbd>5</kbd> : cocher une réponse</li><li><kbd>Entrée</kbd> : valider, puis question suivante</li>'
+  : '<li><kbd>Espace</kbd> ou <kbd>Entrée</kbd> : voir la réponse</li><li><kbd>1</kbd> : je savais · <kbd>2</kbd> : à revoir</li>'}<li><kbd>←</kbd> <kbd>→</kbd> : question précédente ou suivante</li><li><kbd>?</kbd> : afficher ou masquer cette aide</li></ul></div></div>`;
+function kbBind() { const b = $('kbB'); if (b) b.onclick = () => { const p = $('kbP'); p.hidden = !p.hidden; b.setAttribute('aria-expanded', !p.hidden); }; }
+document.addEventListener('keydown', e => { if (e.key !== '?' || !$('kbB')) return; const tg = e.target.tagName; if (tg === 'TEXTAREA' || tg === 'INPUT' || tg === 'SELECT') return; e.preventDefault(); $('kbB').click(); });
 
 /* ───────── Dossiers ───────── */
 let ds = null;
@@ -906,7 +975,7 @@ function vCase(id) {
   const i = CASES.findIndex(c => c.id === id);
   if (i < 0) { if (!ALL_CASES.some(c => c.id === id)) return go('dossiers');
     app.innerHTML = `<div class="card tile" style="max-width:620px;margin:20px auto"><h2 style="margin:0">Dossier hors de ton parcours</h2><p class="muted" style="margin:0">Ce dossier ne fait pas partie du programme de ton parcours actuel (${esc(PARC_LONG[PARC] || '')}). Tu peux changer de parcours dans ton profil, ta progression est conservée.</p><div class="cta" style="justify-content:flex-start"><a class="btn pri" href="#/profil">Changer de parcours</a><a class="btn" href="#/dossiers">Voir mes dossiers</a></div></div>`; return; }
-  const c = CASES[i], col = MODS[c.m][1];
+  const c = CASES[i], col = MODS[c.m][1]; local.set(uk('qrocrine_last_case'), c.id);
   let h = `<div style="--c:${col}"><a class="back" href="#/dossiers">← Tous les dossiers</a>
    <div class="card vig"><div class="muted" style="font-size:calc(14px*var(--fz,1))">Dossier ${i + 1} · ${MODS[c.m][0]} · ${esc(c.th)}</div><h2>${esc(c.title)}</h2>${fmt(c.v)}</div>
    <div class="tools"><button class="btn" id="all">Tout révéler</button><button class="btn" id="none">Tout masquer</button><button class="btn" id="reset">Réinitialiser ce dossier</button></div>`;
@@ -920,7 +989,7 @@ function vCase(id) {
      ${itw(k)}<div class="ansd">${fmt(q.a)}<div class="src">${esc(q.src)}</div>${fiBtn(q)}${cmBox(k)}</div></div>`; return; }
     h += `${q.pre ? `<div class="card" style="padding:10px 14px;margin-bottom:8px;font-style:italic">${inl(q.pre)}</div>` : ''}
     <div class="card q${r ? ' r-' + r : ''}" data-k="${k}"><div class="qh"><div class="qn">${j + 1}</div><div class="qt">${qhtml(q.q)}</div></div>
-     <div class="qa"><button class="btn pri sh">Voir la réponse</button><div class="self"><button class="sb ok${r === 'ok' ? ' on' : ''}" title="Su">✓</button><button class="sb ko${r === 'ko' ? ' on' : ''}" title="À revoir">✗</button></div></div>
+     <div class="qa"><button class="btn pri sh">Voir la réponse</button><div class="self"><button class="sb ok${r === 'ok' ? ' on' : ''}" title="Su" aria-label="Je savais">✓</button><button class="sb ko${r === 'ko' ? ' on' : ''}" title="À revoir" aria-label="À revoir">✗</button></div></div>
      ${itw(k)}<div class="ansd">${fmt(q.a)}<div class="src">${esc(q.src)}</div>${fiBtn(q)}${cmBox(k)}</div></div>`;
   });
   h += `<div class="pn"><button class="btn" id="prevC" ${i ? '' : 'disabled'}>← Dossier précédent</button><button class="btn" id="nextC" ${i < CASES.length - 1 ? '' : 'disabled'}>Dossier suivant →</button></div></div>`;
@@ -934,7 +1003,7 @@ function vCase(id) {
       bs.forEach((b, x) => { const on = sel.has(x), g = q.c.includes(x), cl = on && g ? 'good' : on ? 'bad' : g ? 'miss' : 'dim'; b.classList.remove('sel'); b.classList.add(cl); b.disabled = true;
         b.insertAdjacentHTML('beforeend', `<span class="mk">${on && g ? '✓' : on ? '✗' : g ? 'à cocher' : ''}</span>`); });
       vd.innerHTML = ok ? '<span class="mtick">✓</span> Juste' : 'Pas tout à fait : la correction est en dessous.'; vd.className = 'dverd ' + (ok ? 'ok' : 'ko');
-      v.hidden = true; rd.hidden = false; el.classList.add('open'); setStatus(k, ok ? 'ok' : 'ko'); bumpDaily(); logJ('d:' + c.th, ok);
+      v.hidden = true; rd.hidden = false; el.classList.add('open'); setStatus(k, ok ? 'ok' : 'ko'); bumpDaily(); logJ('d:' + c.th, ok); buzz(ok);
       el.classList.remove('r-ok', 'r-ko'); el.classList.add('r-' + (ok ? 'ok' : 'ko')); };
     rd.onclick = () => { sel = new Set(); bs.forEach(b => { b.className = 'mo'; b.disabled = false; const m = b.querySelector('.mk'); if (m) m.remove(); }); vd.textContent = ''; vd.className = 'dverd'; v.hidden = false; rd.hidden = true; el.classList.remove('open'); sync(); };
   });
@@ -948,6 +1017,7 @@ function vCase(id) {
     });
   });
   bindCm(app); bindTools(app);
+  const gk = sessionStorage.getItem('qrocrine_goto'); if (gk) { sessionStorage.removeItem('qrocrine_goto'); const el = app.querySelector(`.q[data-k="${CSS.escape(gk)}"]`); if (el) setTimeout(() => reveal(el), 60); }
   const fk = sessionStorage.getItem('qrocrine_focus'); if (fk) { sessionStorage.removeItem('qrocrine_focus'); const el = app.querySelector(`.q[data-k="${CSS.escape(fk)}"]`); if (el) { el.classList.add('open'); const sh = el.querySelector('.sh'); if (sh) sh.textContent = 'Masquer'; setTimeout(() => el.scrollIntoView({ block: 'center' }), 60); } }
   const setAll = o => app.querySelectorAll('.q').forEach(el => { el.classList.toggle('open', o); const sh = el.querySelector('.sh'); if (sh) sh.textContent = o ? 'Masquer' : 'Voir la réponse'; });
   $('all').onclick = () => setAll(true); $('none').onclick = () => setAll(false);
