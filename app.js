@@ -650,7 +650,7 @@ function qdjCard() {
   const st = local.get(uk('qrocrine_qdj'), {}), j = st.d === algDate() && (!st.id || st.id === c.id) ? st.v : null, m = MODS[c.m];
   return `<div class="card tile qdj" id="qdj" style="--c:${m[1]};margin-top:14px"><div class="qdj-h"><h3>Question du jour</h3><span class="muted">${STARS(c.s)} · ${m[0]} · ${esc(c.cn)}</span></div>
    <div class="qtext">${qhtml(c.q)}</div>
-   <div class="qdj-a" hidden><div class="ans">${fmt(c.a)}</div>${c.src ? `<div class="src">${esc(c.src)}</div>` : ''}${fiBtn(c)}
+   <div class="qdj-a" hidden><div class="ans">${fmt(c.a)}</div>${figBtns(c, 'a', true)}${c.src ? `<div class="src">${esc(c.src)}</div>` : ''}${fiBtn(c)}
     <div class="judge"><button class="j-ok${j === 'ok' ? ' on' : ''}" id="qdjOk">✓ Je savais</button><button class="j-ko${j === 'ko' ? ' on' : ''}" id="qdjKo">✗ À revoir</button></div></div>
    <div class="cta" style="justify-content:flex-start"><button class="btn pri" type="button" id="qdjShow">Voir la réponse</button><a class="btn" href="#/cartes" id="qdjCours">Ouvrir ce cours</a>${j ? `<span class="muted qdj-d">${j === 'ok' ? 'Répondue : sue' : 'Répondue : à revoir'}</span>` : ''}</div></div>`;
 }
@@ -773,7 +773,7 @@ function render() {
    <div class="qtop"><span class="stars" title="Priorité">${STARS(c.s)}</span><span class="spe">${m[0]} · ${YR(c.y)}</span><span class="theme">${esc(c.cn)}</span>${c.tag ? `<span class="tag">${esc(c.tag)}</span>` : ''}${s ? `<span class="st ${s}">${s === 'ok' ? 'Sue' : 'À revoir'}</span>` : ''}</div>
    <div class="qtext" id="qtext">${qhtml(c.q)}</div>
    ${cs.write ? `<textarea id="draft" placeholder="Écris ta réponse avant de retourner la carte…">${esc(draft)}</textarea>` : ''}
-   ${open ? `<div class="ans">${fmt(c.a)}</div><div class="src">${esc(c.src)}</div>${fiBtn(c)}
+   ${open ? `<div class="ans">${fmt(c.a)}</div>${figBtns(c, 'a', true)}<div class="src">${esc(c.src)}</div>${fiBtn(c)}
      <div class="judge"><button class="j-ok" id="jOk">✓ Je savais</button><button class="j-ko" id="jKo">✗ À revoir</button></div>${cmBox(c.id)}`
       : `<div class="reveal"><button class="btn pri big" id="flip">Voir la réponse</button></div>`}${itw(c.id)}</div>`;
   if (!open) $('flip').onclick = flip; $('qtext').onclick = flip;
@@ -1665,7 +1665,7 @@ function exQA(E, k, q, a, src, ro, fo) {
   const u = (E.ans[k] || '').trim(), m = E.marks[k];
   return `<div class="card q exc${m ? ' r-' + m : ''}" data-k="${esc(k)}"><div class="qt">${qhtml(q)}</div>
    <div class="exu"><div class="muted sm">Ta réponse</div>${u ? esc(u).replace(/\n/g, '<br>') : '<i class="muted">Pas de réponse</i>'}</div>
-   <div class="ansd" style="display:block"><div class="muted sm" style="margin-bottom:4px">Correction</div>${fmt(a)}<div class="src">${esc(src || '')}</div>${fiBtn(fo)}</div>
+   <div class="ansd" style="display:block"><div class="muted sm" style="margin-bottom:4px">Correction</div>${fmt(a)}${fo ? figBtns(fo, 'a', true) : ''}<div class="src">${esc(src || '')}</div>${fiBtn(fo)}</div>
    ${ro ? '' : `<div class="qa"><span class="muted sm">L'essentiel y est ?</span><div class="self"><button type="button" class="sb ok${m === 'ok' ? ' on' : ''}" title="Juste">✓</button><button type="button" class="sb ko${m === 'ko' ? ' on' : ''}" title="Faux ou insuffisant">✗</button></div></div>`}</div>`;
 }
 function exList(E, filt, ro) {
@@ -1925,7 +1925,7 @@ const itemLab = id => { if (id.startsWith('d:')) { const [, cid, j] = id.split('
   const c = ALL_CARDS.find(x => x.id === id); if (c && !c.cn) setK(c); return c ? `QROC · ${c.cn}` : 'Question retirée'; };
 const itemA = id => { if (id.startsWith('d:')) { const [, cid, j] = id.split(':'), c = ALL_CASES.find(x => x.id === cid), q = c && c.qs[+j]; return q ? fmt(q.a) + (q.src ? `<div class="src">${esc(q.src)}</div>` : '') : ''; }
   if (QIDS.has(id)) { const q = ALL_QCM.find(x => x.id === id); if (!q) return ''; return `<ul>${q.o.map((o, i) => `<li>${q.c.includes(i) ? '<b>✓</b> ' : ''}${LET[i]}. ${inl(o)}</li>`).join('')}</ul>${q.e ? fmt(q.e) : ''}${q.src ? `<div class="src">${esc(q.src)}</div>` : ''}`; }
-  const c = ALL_CARDS.find(x => x.id === id); return c ? fmt(c.a) + (c.src ? `<div class="src">${esc(c.src)}</div>` : '') : ''; };
+  const c = ALL_CARDS.find(x => x.id === id); return c ? fmt(c.a) + figBtns(c, 'a', true) + (c.src ? `<div class="src">${esc(c.src)}</div>` : '') : ''; };
 async function rpLoad() {
   if (DEMO) return local.get('qrocrine_reports', []).slice().reverse();
   const { data, error } = await sb.from('reports').select('id,item_id,motif,body,done,created_at').order('created_at', { ascending: false }).limit(1000);
