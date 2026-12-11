@@ -4,7 +4,9 @@ const DATA = window.QROCRINE_DATA || { cartes: [], dossiers: [] };
 const ALL_CARDS = DATA.cartes, ALL_CASES = DATA.dossiers, ALL_QCM = DATA.qcm || [], QCAS = DATA.qcmCas || [];
 let CARDS = ALL_CARDS, CASES = ALL_CASES, QCMS = ALL_QCM;
 const QIDS = new Set(ALL_QCM.map(q => q.id));
-const DEMO = !CFG.SUPABASE_URL || !CFG.SUPABASE_ANON_KEY;
+try { if (/[?&]test=1\b/.test(location.search)) sessionStorage.setItem('qrocrine_test', '1'); } catch (e) { }
+const TEST = (() => { try { return sessionStorage.getItem('qrocrine_test') === '1'; } catch (e) { return false; } })();
+const DEMO = TEST || !CFG.SUPABASE_URL || !CFG.SUPABASE_ANON_KEY;
 /* Notification e-mail des signalements (facultatif) : adresse d'un service de formulaire, par ex. https://formsubmit.co/ajax/<alias>.
    Laisser vide pour n'enregistrer les signalements que dans la base. Peut aussi être défini dans config.js (REPORT_EMAIL_ENDPOINT). */
 const REPORT_EMAIL_ENDPOINT = CFG.REPORT_EMAIL_ENDPOINT || '';
@@ -50,7 +52,7 @@ let tt; function toast(t, ms) { const e = $('toast'); e.textContent = t; e.class
 const local = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } syncMark(k); } };
 
 /* ───────── Backend : Supabase ou démo ───────── */
-let sb = null, user = null, progress = {}, authLinkErr = false;
+let sb = null, user = null, progress = {}, authLinkErr = false, ADMIN = false;
 
 /* ───────── Progression partagée entre appareils (table user_state) ─────────
    Objectif du jour, série de jours, révision espacée, journal des réponses (tableau de bord),
@@ -125,7 +127,7 @@ document.addEventListener('visibilitychange', async () => {
 });
 const pkey = () => 'qrocrine_progress_' + (user ? user.id : 'anon');
 async function initBackend() {
-  if (DEMO) { user = local.get('qrocrine_demo_user', null); return; }
+  if (DEMO) { user = local.get('qrocrine_demo_user', null); if (TEST && !user) { user = { id: 'demo_test', email: 'test@exemple.fr', name: 'Test' }; local.set('qrocrine_demo_user', user); } return; }
   const hs = location.hash + location.search, recov = /type=recovery/.test(hs), linkErr = /error_code=/.test(hs);
   const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
   sb = createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, { auth: { persistSession: true, detectSessionInUrl: true } });
@@ -143,6 +145,8 @@ async function initBackend() {
 async function loadProgress() {
   progress = user ? local.get(pkey(), {}) : {};
   notes = user ? local.get(nkey(), {}) : {};
+  ADMIN = !!user && (DEMO ? TEST : !!local.get(uk('qrocrine_admin'), false));
+  if (user && !DEMO && sb && navigator.onLine) sb.rpc('is_admin').then(r => { if (r && !r.error) { ADMIN = !!r.data; local.set(uk('qrocrine_admin'), ADMIN); } }).catch(() => { });
   if (!user || DEMO || !sb || !navigator.onLine) return;
   try { const { data } = await sb.auth.getUser(); if (data && data.user && user && data.user.id === user.id) user = data.user; } catch (e) { }
   await flushQueue();
@@ -226,8 +230,10 @@ function selCards(s) {
     && (s.status === 'all' || (s.status === 'due' ? due.has(c.id) : s.status === 'fav' ? !!(notes[c.id] && notes[c.id].fav) : s.status === 'new' ? !progress[c.id] : progress[c.id] === s.status)));
 }
 /* ───────── Parcours : examen de 1re année (endo ou diabéto) ou DEMS ───────── */
-const PARC_LAB = { e1: '1re année · Endocrinologie', d1: '1re année · Diabétologie', dems: 'DEMS' };
-const PARC_LONG = { e1: 'Examen de 1re année · Endocrinologie', d1: 'Examen de 1re année · Diabétologie', dems: 'DEMS · tout le programme' };
+const PARC_LAB = { e1: 'R1 Endocrinologie', d1: 'R1 Diabétologie', dems: 'DEMS' };
+const PARC_LONG = { e1: 'Examen R1 · Endocrinologie', d1: 'Examen R1 · Diabétologie', dems: 'DEMS · tout le programme' };
+const PARC_DESC = { e1: 'Le programme de 1re année d\'endocrinologie.', d1: 'Le programme de 1re année de diabétologie.', dems: 'Tout le programme : endocrinologie et diabétologie, 1re et 2e année.' };
+const PARC_C = { e1: 'var(--endo)', d1: 'var(--diab)', dems: 'var(--brand)' };
 let PARC = null, parcPushed = false;
 const parcLK = () => 'qrocrine_parcours_' + (user ? user.id : 'anon');
 function parcGet() {
@@ -268,29 +274,20 @@ function scopeReset() {
 }
 function vParcours(change) {
   $('nav').classList.add('hidden'); $('tabbar').classList.add('hidden');
-  const step1 = () => {
-    app.innerHTML = `<div class="parc"><img src="logo.svg" alt=""><h1>Que prépares-tu ?</h1>
-     <p class="muted">Le site n'affichera que les QROC, les QCM et les dossiers cliniques de ton programme. Tu pourras changer à tout moment dans ton profil, sans perdre ta progression.</p>
-     <div class="pc-o"><button type="button" class="card pc-b" id="pcA"><b>L'examen de 1re année</b><span>Uniquement le programme de 1re année du module par lequel tu as commencé : endocrinologie ou diabétologie.</span></button>
-     <button type="button" class="card pc-b" id="pcD"><b>Le DEMS</b><span>Tout le programme des 4 ans : endocrinologie et diabétologie, 1re et 2e année.</span></button></div></div>`;
-    $('pcA').onclick = step2; $('pcD').onclick = () => pick('dems');
-  };
-  const step2 = () => {
-    app.innerHTML = `<div class="parc"><img src="logo.svg" alt=""><h1>Examen de 1re année</h1>
-     <p class="muted">Par quel module as-tu commencé ?</p>
-     <div class="pc-o"><button type="button" class="card pc-b" id="pcE"><b>Endocrinologie</b><span>Programme de 1re année d'endocrinologie seulement.</span></button>
-     <button type="button" class="card pc-b" id="pcDi"><b>Diabétologie</b><span>Programme de 1re année de diabétologie seulement.</span></button></div>
-     <button type="button" class="btn ghost" id="pcBk">← Retour</button></div>`;
-    $('pcE').onclick = () => pick('e1'); $('pcDi').onclick = () => pick('d1'); $('pcBk').onclick = step1;
-  };
-  const pick = async v => { app.querySelectorAll('button').forEach(b => b.disabled = true); await parcSet(v); toast('Parcours : ' + PARC_LAB[v]); go('accueil'); };
-  step1();
+  app.innerHTML = `<div class="parc"><img src="logo.svg" alt="" width="64" height="64"><h1>${change ? 'Changer de parcours' : 'Bienvenue sur QROCrine'}</h1>
+   <p class="muted">Que prépares-tu ? Le site n'affichera que les QROC, les QCM et les dossiers de ce programme.</p>
+   <div class="pc-o" role="list">${['e1', 'd1', 'dems'].map(v => `<button type="button" role="listitem" class="card pc-b${PARC === v ? ' on' : ''}" data-v="${v}" style="--c:${PARC_C[v]}"><b>${PARC_LAB[v]}</b><span>${PARC_DESC[v]}</span></button>`).join('')}</div>
+   <p class="pc-n">Tu pourras changer de parcours à tout moment dans ton profil, sans perdre ta progression.</p></div>`;
+  app.querySelectorAll('.pc-b').forEach(b => b.onclick = async () => {
+    app.querySelectorAll('.pc-b').forEach(x => x.disabled = true); b.classList.add('on');
+    await parcSet(b.dataset.v); toast('Parcours : ' + PARC_LAB[b.dataset.v]); go('accueil');
+  });
 }
 const parcBadge = () => PARC ? `<a class="pbadge" href="#/profil" title="Mon parcours — modifiable dans le profil">${PARC_LAB[PARC]}</a>` : '';
 const displayName = () => user ? ((user.user_metadata && user.user_metadata.full_name) || user.name || (user.email || '').split('@')[0]) : '';
 
 /* ───────── Routage ───────── */
-const AUTH_ROUTES = ['accueil', 'cartes', 'qcm', 'dossiers', 'dossier', 'profil', 'examen', 'stats', 'outils'];
+const AUTH_ROUTES = ['accueil', 'cartes', 'qcm', 'dossiers', 'dossier', 'profil', 'examen', 'stats', 'outils', 'signalements'];
 let lastR = '';
 function route() {
   const h = location.hash.replace(/^#\/?/, ''); const [r, arg] = h.split('/');
@@ -298,14 +295,14 @@ function route() {
   lastR = r || ''; const lb = $('lbar'); if (lb) lb.remove(); clearInterval(exTimer); clearInterval(gTimer);
   document.body.classList.toggle('authed', !!user);
   $('nav').classList.toggle('hidden', !user); $('tabbar').classList.toggle('hidden', !user);
-  document.querySelectorAll('[data-r]').forEach(a => a.classList.toggle('on', a.dataset.r === (r === 'dossier' ? 'dossiers' : r)));
+  document.querySelectorAll('[data-r]').forEach(a => { const on = a.dataset.r === (r === 'dossier' ? 'dossiers' : r === 'signalements' ? 'profil' : r); a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   if (!user && AUTH_ROUTES.includes(r)) return go('connexion');
   if (user && (!r || r === 'connexion' || r === 'inscription')) return go('accueil');
   applyScope();
   if (user && !PARC && AUTH_ROUTES.includes(r)) { window.scrollTo(0, 0); return vParcours(); }
   window.scrollTo(0, 0);
   ({ '': vLanding, connexion: vLogin, inscription: vSignup, 'mot-de-passe': vForgot, 'nouveau-mdp': vNewPass,
-     accueil: vHome, cartes: vCards, dossiers: vCases, dossier: () => vCase(arg), profil: vProfile, examen: vExam, stats: vStats, outils: vTools, qcm: vQcm }[r] || vLanding)();
+     accueil: vHome, cartes: vCards, dossiers: vCases, dossier: () => vCase(arg), profil: vProfile, examen: vExam, stats: vStats, outils: vTools, qcm: vQcm, signalements: vReports }[r] || vLanding)();
   if (leave && user) leaveBar(leave);
 }
 let lbt; function leaveBar(L) {
@@ -1038,7 +1035,7 @@ window.addEventListener('online', async () => {
 });
 
 /* Outils sous chaque question : favori, note personnelle, signalement */
-const MOTIFS = ['Réponse fausse', 'Réponse incomplète', 'Question mal classée', 'Faute de frappe', 'Autre'];
+const MOTIFS = ['Réponse fausse', 'Réponse incomplète', 'Source manquante ou erronée', 'Faute de frappe', 'Question mal classée', 'Autre'];
 const itemQ = id => { if (id.startsWith('d:')) { const [, cid, j] = id.split(':'), c = ALL_CASES.find(x => x.id === cid); return c && c.qs[+j] ? c.qs[+j].q : id; } if (QIDS.has(id)) { const q = ALL_QCM.find(x => x.id === id); return q ? q.q + (q.o.length ? ' — ' + q.o.map((o, i) => LET[i] + '. ' + o).join(' ; ') : '') : id; } const c = ALL_CARDS.find(x => x.id === id); return c ? c.q : id; };
 const itw = id => { const n = notes[id] || {}; return `<div class="itw" data-item="${esc(id)}"><div class="itools"><button type="button" class="it-f${n.fav ? ' on' : ''}" aria-pressed="${!!n.fav}">${n.fav ? '★ Favori' : '☆ Favori'}</button><button type="button" class="it-n${n.body ? ' on' : ''}">${n.body ? 'Ma note ✎' : 'Ma note'}</button><button type="button" class="it-r">Signaler</button></div><div class="it-p" hidden></div></div>`; };
 function bindTools(root) {
@@ -1056,7 +1053,7 @@ function bindTools(root) {
       P.querySelector('.it-in').focus();
     };
     w.querySelector('.it-r').onclick = () => {
-      if (!panel('r', `<label class="it-l">Signaler une erreur sur cette question</label><select class="it-m">${MOTIFS.map(m => `<option>${m}</option>`).join('')}</select><textarea class="it-in" maxlength="1500" placeholder="Précise si besoin : ce qui est faux, la bonne information, ta source… (facultatif)"></textarea><div class="it-a"><button type="button" class="btn pri it-s">Envoyer</button><button type="button" class="btn ghost it-c">Annuler</button></div>`)) return;
+      if (!panel('r', `<label class="it-l" for="rm-${esc(id)}">Signaler une erreur sur cette question</label><select class="it-m" id="rm-${esc(id)}">${MOTIFS.map(m => `<option>${m}</option>`).join('')}</select><textarea class="it-in" maxlength="1500" aria-label="Précisions (facultatif)" placeholder="Précise si besoin : ce qui est faux, la bonne information, ta source… (facultatif)"></textarea><div class="it-a"><button type="button" class="btn pri it-s">Envoyer</button><button type="button" class="btn ghost it-c">Annuler</button></div>`)) return;
       const b = P.querySelector('.it-s');
       b.onclick = async () => {
         if (!navigator.onLine) return toast('Hors ligne : envoie ton signalement une fois connecté');
@@ -1069,7 +1066,7 @@ function bindTools(root) {
 }
 async function sendReport(id, motif, body) {
   let ok = false;
-  if (DEMO) { const R = local.get('qrocrine_reports', []); R.push({ item_id: id, motif, body, at: new Date().toISOString() }); local.set('qrocrine_reports', R); ok = true; }
+  if (DEMO) { const R = local.get('qrocrine_reports', []); R.push({ id: Date.now(), item_id: id, motif, body, done: false, created_at: new Date().toISOString() }); local.set('qrocrine_reports', R); ok = true; }
   else { try { const { error } = await sb.from('reports').insert({ item_id: id, motif, body: body || null }); ok = !error; } catch (e) { } }
   if (REPORT_EMAIL_ENDPOINT) {
     try { const r = await fetch(REPORT_EMAIL_ENDPOINT, { method: 'POST', mode: 'cors', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
@@ -1184,7 +1181,7 @@ function vStats() {
 const PRESETS = {
   dt: { lab: 'DEMS — épreuve théorique', sub: '100 QROC · 4 h', type: 'q', nq: 100, nd: 0, dur: 240, year: 'all' },
   dp: { lab: 'DEMS — épreuve pratique', sub: '4 cas cliniques · 4 h', type: 'd', nq: 0, nd: 4, dur: 240, year: 'all' },
-  a1: { lab: 'Examen de 1re année', sub: '40 QROC · 2 h', type: 'q', nq: 40, nd: 0, dur: 120, year: '1' },
+  a1: { lab: 'Examen R1', sub: '40 QROC · 2 h', type: 'q', nq: 40, nd: 0, dur: 120, year: '1' },
   cu: { lab: 'Examen personnalisé', sub: 'Tes cours, ta durée' } };
 let es = null, exTimer = null;
 const exKey = () => uk('qrocrine_exam');
@@ -1215,7 +1212,7 @@ function pickCases(pool, n, auto) {
 }
 const exItemKeys = it => it.t === 'c' || it.t === 'm' ? [it.id] : caseIds(CASES.find(c => c.id === it.id) || { qs: [] });
 const exAllKeys = E => E.items.flatMap(exItemKeys);
-const pLab = k => k === 'a1' && scoped() ? 'Examen de 1re année · ' + (PARC === 'e1' ? 'Endocrinologie' : 'Diabétologie') : PRESETS[k].lab;
+const pLab = k => k === 'a1' && scoped() ? PARC_LONG[PARC] : PRESETS[k].lab;
 function vExam() {
   clearInterval(exTimer);
   let E = local.get(exKey(), null);
@@ -1481,6 +1478,7 @@ function vProfile() {
    <p class="muted" style="margin:0">Remettre à zéro efface définitivement les « sue » et « à revoir » choisis.</p>
    <div class="cta" style="justify-content:flex-start"><button class="btn" id="rC">Remettre les QROC à zéro</button><button class="btn" id="rD">Remettre les dossiers à zéro</button></div>
    <div id="conf" class="hidden"><span id="confT"></span> <button class="btn pri" id="yes">Oui, effacer</button> <button class="btn" id="no">Annuler</button></div></div>
+   ${ADMIN ? `<div class="sect">Administration</div><div class="card tile"><div><b>Signalements d'erreurs</b><div class="muted sm">Les erreurs signalées par les utilisateurs sous les questions. Toi seule les vois.</div></div><div class="cta" style="justify-content:flex-start"><a class="btn pri" href="#/signalements">Voir les signalements</a></div></div>` : ''}
    <div class="sect">Compte</div><div class="card tile"><div class="cta" style="justify-content:flex-start">
    ${DEMO ? '' : '<a class="btn" href="#/nouveau-mdp">Changer mon mot de passe</a>'}<button class="btn" id="out">Se déconnecter</button></div></div>
    <p class="muted" style="font-size:calc(14px*var(--fz,1));margin-top:18px">Contenu : version du ${esc(DATA.version || '')} · ${CARDS.length} QROC · ${CASES.length} dossiers${scoped() ? ' dans ton parcours' : ''}.</p>`;
@@ -1504,6 +1502,48 @@ function vProfile() {
   $('no').onclick = () => $('conf').classList.add('hidden');
   $('yes').onclick = async () => { await resetProgress(what === 'c' ? 'c' : 'd:'); if (what === 'c') { local.set(uk('qrocrine_srs'), {}); local.set(uk('qrocrine_milestones'), {}); syncReset(['qrocrine_srs', 'qrocrine_milestones']); } toast('Progression effacée'); vProfile(); };
   $('out').onclick = async () => { if (DEMO) { local.set('qrocrine_demo_user', null); user = null; } else { await sb.auth.signOut(); user = null; } local.set('qrocrine_last_user', null); progress = {}; notes = {}; PARC = null; CARDS = ALL_CARDS; CASES = ALL_CASES; buildKO(); go(''); };
+}
+/* ───────── Signalements (administratrice) ───────── */
+let rpF = 'todo';
+const itemLab = id => { if (id.startsWith('d:')) { const [, cid, j] = id.split(':'), c = ALL_CASES.find(x => x.id === cid); return c ? `Dossier · ${c.title} · question ${+j + 1}` : 'Dossier'; }
+  if (QIDS.has(id)) { const q = ALL_QCM.find(x => x.id === id); if (q && !q.cn) setK(q); return q ? `QCM · ${q.cn}` : 'QCM'; }
+  const c = ALL_CARDS.find(x => x.id === id); if (c && !c.cn) setK(c); return c ? `QROC · ${c.cn}` : 'Question retirée'; };
+const itemA = id => { if (id.startsWith('d:')) { const [, cid, j] = id.split(':'), c = ALL_CASES.find(x => x.id === cid), q = c && c.qs[+j]; return q ? fmt(q.a) + (q.src ? `<div class="src">${esc(q.src)}</div>` : '') : ''; }
+  if (QIDS.has(id)) { const q = ALL_QCM.find(x => x.id === id); if (!q) return ''; return `<ul>${q.o.map((o, i) => `<li>${q.c.includes(i) ? '<b>✓</b> ' : ''}${LET[i]}. ${inl(o)}</li>`).join('')}</ul>${q.e ? fmt(q.e) : ''}${q.src ? `<div class="src">${esc(q.src)}</div>` : ''}`; }
+  const c = ALL_CARDS.find(x => x.id === id); return c ? fmt(c.a) + (c.src ? `<div class="src">${esc(c.src)}</div>` : '') : ''; };
+async function rpLoad() {
+  if (DEMO) return local.get('qrocrine_reports', []).slice().reverse();
+  const { data, error } = await sb.from('reports').select('id,item_id,motif,body,done,created_at').order('created_at', { ascending: false }).limit(1000);
+  if (error) throw error; return data;
+}
+async function rpSet(id, patch) {
+  if (DEMO) { const R = local.get('qrocrine_reports', []); const i = R.findIndex(x => x.id === id); if (i >= 0) { if (patch === null) R.splice(i, 1); else Object.assign(R[i], patch); } local.set('qrocrine_reports', R); return; }
+  const q = patch === null ? sb.from('reports').delete().eq('id', id) : sb.from('reports').update(patch).eq('id', id);
+  const { error } = await q; if (error) throw error;
+}
+async function vReports() {
+  if (!ADMIN) { app.innerHTML = `<div class="card tile empty"><h2 style="margin:0">Page réservée</h2><p class="muted" style="margin:0">Seule l'administratrice du site peut lire les signalements.</p><div class="cta" style="justify-content:flex-start"><a class="btn" href="#/profil">Retour au profil</a></div></div>`; return; }
+  app.innerHTML = `<a class="back" href="#/profil">← Profil</a><h2>Signalements</h2><div id="rpL"><div class="spin" role="status" aria-label="Chargement"></div></div>`;
+  let L; try { L = await rpLoad(); } catch (e) { if (location.hash !== '#/signalements') return; $('rpL').innerHTML = `<div class="card tile empty"><p class="muted" style="margin:0">Impossible de charger les signalements. Vérifie ta connexion puis réessaie.</p><div class="cta" style="justify-content:flex-start"><button class="btn" type="button" id="rpR">Réessayer</button></div></div>`; $('rpR').onclick = vReports; return; }
+  if (location.hash !== '#/signalements') return;
+  const draw = () => {
+    const nT = L.filter(r => !r.done).length, nD = L.length - nT, S = L.filter(r => rpF === 'all' || (rpF === 'todo' ? !r.done : r.done));
+    $('rpL').innerHTML = `<div class="seg" id="rpS" style="margin-bottom:12px">${[['todo', `À traiter (${nT})`], ['done', `Traités (${nD})`], ['all', 'Tous']].map(([k, l]) => `<button type="button" data-k="${k}" class="${rpF === k ? 'on' : ''}" aria-pressed="${rpF === k}">${l}</button>`).join('')}</div>`
+      + (S.length ? S.map(r => `<div class="card rp${r.done ? ' done' : ''}" data-id="${r.id}"><div class="rp-h"><span class="tag">${esc(r.motif)}</span><span class="muted sm">${fmtDate(r.created_at)}</span></div>
+        <div class="muted sm rp-l">${esc(itemLab(r.item_id))}</div><div class="rp-q">${qhtml(itemQ(r.item_id))}</div>
+        ${r.body ? `<div class="rp-b">${esc(r.body).replace(/\n/g, '<br>')}</div>` : '<div class="muted sm">Sans précision.</div>'}
+        <details class="rp-a"><summary>Voir la réponse actuelle</summary><div class="ansd">${itemA(r.item_id)}</div></details>
+        <div class="rp-x"><button type="button" class="btn${r.done ? '' : ' pri'} rp-d">${r.done ? 'Remettre à traiter' : 'Marquer comme traité'}</button><button type="button" class="btn ghost rp-del">Supprimer</button></div></div>`).join('')
+        : `<div class="card tile empty"><p class="muted" style="margin:0">${rpF === 'todo' ? 'Aucun signalement à traiter.' : rpF === 'done' ? 'Aucun signalement traité.' : 'Aucun signalement pour l\'instant.'}</p></div>`);
+    $('rpS').querySelectorAll('button').forEach(b => b.onclick = () => { rpF = b.dataset.k; draw(); });
+    $('rpL').querySelectorAll('.rp').forEach(el => {
+      const id = +el.dataset.id, r = L.find(x => +x.id === id);
+      el.querySelector('.rp-d').onclick = async e => { e.target.disabled = true; try { await rpSet(id, { done: !r.done }); r.done = !r.done; toast(r.done ? 'Signalement traité' : 'Signalement remis à traiter'); draw(); } catch (x) { e.target.disabled = false; toast('Modification impossible'); } };
+      el.querySelector('.rp-del').onclick = async e => { if (e.target.dataset.c !== '1') { e.target.dataset.c = '1'; e.target.textContent = 'Confirmer la suppression'; e.target.classList.remove('ghost'); return; }
+        e.target.disabled = true; try { await rpSet(id, null); L = L.filter(x => +x.id !== id); toast('Signalement supprimé'); draw(); } catch (x) { e.target.disabled = false; toast('Suppression impossible'); } };
+    });
+  };
+  draw();
 }
 function favList(ids) {
   const fq = ids.filter(id => !id.startsWith('d:') && !QIDS.has(id)).sort((a, b) => CARDS.findIndex(c => c.id === a) - CARDS.findIndex(c => c.id === b));

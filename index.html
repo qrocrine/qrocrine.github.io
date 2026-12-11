@@ -359,11 +359,14 @@ input[type=date],input[type=number]{font:inherit;font-size:calc(16px*var(--fz,1)
 .qdj .qtext{font-size:calc(18px*var(--fz,1));cursor:default}.qdj .judge{margin-top:10px}.qdj .j-ok.on,.qdj .j-ko.on{outline:2px solid currentColor}
 .qdj-d{align-self:center;font-size:calc(14px*var(--fz,1))}
 [hidden]{display:none!important}
-.parc{max-width:640px;margin:24px auto;display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px;animation:qIn .25s ease both}
+.parc{max-width:760px;margin:24px auto;display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px;animation:qIn .25s ease both}
 .parc img{width:64px;height:64px}.parc h1{margin:4px 0 0}.parc>p{margin:0 0 6px;max-width:520px}
-.pc-o{display:grid;grid-template-columns:1fr 1fr;gap:12px;width:100%}
-@media (max-width:560px){.pc-o{grid-template-columns:1fr}}
-.pc-b{display:flex;flex-direction:column;gap:6px;text-align:left;padding:18px;cursor:pointer;font:inherit;color:var(--ink);border:1px solid var(--line);border-left:5px solid var(--brand)}
+.pc-o{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;width:100%;margin-top:6px}
+@media (max-width:700px){.pc-o{grid-template-columns:1fr}}
+.pc-b{display:flex;flex-direction:column;gap:6px;text-align:left;padding:18px;min-height:64px;cursor:pointer;font:inherit;color:var(--ink);border:1px solid var(--line);border-top:5px solid var(--c,var(--brand))}
+@media (max-width:700px){.pc-b{border-top-width:1px;border-left:5px solid var(--c,var(--brand));padding:16px 18px}}
+.pc-b b{color:var(--c,var(--brand))}.pc-b.on{box-shadow:0 0 0 2px var(--c,var(--brand)) inset}.pc-b:disabled{cursor:default}
+.pc-n{margin:8px 0 0;font-size:calc(14px*var(--fz,1));color:var(--muted);max-width:520px}
 .pc-b b{font-family:Sora,sans-serif;font-size:calc(17px*var(--fz,1))}.pc-b span{font-size:calc(14.5px*var(--fz,1));color:var(--muted);line-height:1.4}
 .pc-b:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 .pbadge{display:inline-block;font-size:calc(12.5px*var(--fz,1));font-weight:700;padding:2px 9px;border-radius:999px;background:var(--tag-bg);color:var(--tag-ink);text-decoration:none;vertical-align:middle;margin-left:2px}
@@ -424,6 +427,13 @@ input[type=date],input[type=number]{font:inherit;font-size:calc(16px*var(--fz,1)
 .mmiss ol{margin:6px 0 0;padding-left:22px;display:flex;flex-direction:column;gap:8px}
 .mmiss li span{display:block;font-size:calc(12.5px*var(--fz,1))}
 .bilan.perfect .bil b{animation:mGood .6s ease 2}
+/* Signalements */
+.rp{padding:14px 16px;margin-bottom:10px;display:flex;flex-direction:column;gap:8px;border-left:5px solid var(--ko)}.rp.done{border-left-color:var(--ok);opacity:.85}
+.rp-h{display:flex;justify-content:space-between;align-items:center;gap:10px}.rp-l{margin-top:-2px}.rp-q{font-weight:700}
+.rp-b{background:var(--soft);border-radius:10px;padding:8px 12px;font-size:calc(15px*var(--fz,1))}
+.rp-a summary{cursor:pointer;color:var(--brand);font-weight:600;font-size:calc(14.5px*var(--fz,1));padding:4px 0}.rp-a .ansd{margin-top:8px;padding:10px 12px;background:var(--answer);border-radius:10px}
+.rp-x{display:flex;flex-wrap:wrap;gap:8px}
+.empty{text-align:left}
 .fx{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:999}
 </style>
 </head>
