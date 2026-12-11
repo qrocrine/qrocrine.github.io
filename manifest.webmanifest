@@ -1,7 +1,7 @@
 {
   "name": "QROCrine · Révision endocrino-diabétologie",
   "short_name": "QROCrine",
-  "start_url": "./",
+  "start_url": "./#/accueil",
   "scope": "./",
   "display": "standalone",
   "background_color": "#fff8ee",
@@ -21,12 +21,64 @@
       "purpose": "any"
     },
     {
-      "src": "icon-512.png",
+      "src": "icon-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icon-maskable-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
     }
   ],
   "id": "./",
-  "description": "Révision gratuite en endocrinologie-diabétologie : QROC, QCM et dossiers cliniques."
+  "description": "Révision gratuite en endocrinologie-diabétologie : QROC, QCM et dossiers cliniques.",
+  "categories": [
+    "education",
+    "medical"
+  ],
+  "dir": "ltr",
+  "launch_handler": {
+    "client_mode": "navigate-existing"
+  },
+  "shortcuts": [
+    {
+      "name": "Réviser les QROC",
+      "short_name": "QROC",
+      "url": "./#/cartes",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Faire des QCM",
+      "short_name": "QCM",
+      "url": "./#/qcm",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Examen blanc",
+      "short_name": "Examen blanc",
+      "url": "./#/examen",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ]
 }

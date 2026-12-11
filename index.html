@@ -10,10 +10,30 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="QROCrine">
 <meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="format-detection" content="telephone=no">
 <script>try{var r=JSON.parse(localStorage.getItem("qrocrine_read")||"{}");if(r.fs)document.documentElement.style.setProperty("--fz",r.fs);if(r.th==="light"||r.th==="dark"||r.th==="sepia")document.documentElement.setAttribute("data-theme",r.th);var F={atk:"atkinson-hyperlegible",serif:"literata"}[r.ff];if(F){document.documentElement.setAttribute("data-font",r.ff);[400,700].forEach(function(w){var l=document.createElement("link");l.rel="preload";l.as="font";l.type="font/woff2";l.crossOrigin="anonymous";l.href="fonts/"+F+"-latin-"+w+"-normal.woff2";document.head.appendChild(l);});}}catch(e){}</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<!-- écrans de lancement de l'appli sur iPhone et iPad -->
+<link rel="apple-touch-startup-image" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="img/splash/launch-1320x2868.png">
+<link rel="apple-touch-startup-image" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="img/splash/launch-1290x2796.png">
+<link rel="apple-touch-startup-image" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="img/splash/launch-1284x2778.png">
+<link rel="apple-touch-startup-image" media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="img/splash/launch-1206x2622.png">
+<link rel="apple-touch-startup-image" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="img/splash/launch-1179x2556.png">
+<link rel="apple-touch-startup-image" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="img/splash/launch-1170x2532.png">
+<link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="img/splash/launch-1125x2436.png">
+<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="img/splash/launch-1242x2688.png">
+<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="img/splash/launch-828x1792.png">
+<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 736px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="img/splash/launch-1242x2208.png">
+<link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="img/splash/launch-750x1334.png">
+<link rel="apple-touch-startup-image" media="(device-width: 320px) and (device-height: 568px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="img/splash/launch-640x1136.png">
+<link rel="apple-touch-startup-image" media="(device-width: 1024px) and (device-height: 1366px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="img/splash/launch-2048x2732.png">
+<link rel="apple-touch-startup-image" media="(device-width: 834px) and (device-height: 1194px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="img/splash/launch-1668x2388.png">
+<link rel="apple-touch-startup-image" media="(device-width: 820px) and (device-height: 1180px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="img/splash/launch-1640x2360.png">
+<link rel="apple-touch-startup-image" media="(device-width: 810px) and (device-height: 1080px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="img/splash/launch-1620x2160.png">
+<link rel="apple-touch-startup-image" media="(device-width: 744px) and (device-height: 1133px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="img/splash/launch-1488x2266.png">
 <link rel="preload" href="fonts/carlito-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/carlito-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/sora-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
@@ -536,6 +556,20 @@ kbd{font-family:inherit;font-size:.85em;border:1px solid var(--line);border-bott
 .rp-x{display:flex;flex-wrap:wrap;gap:8px}
 .empty{text-align:left}
 .fx{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:999}
+.inst{position:fixed;inset:0;z-index:950;background:rgba(30,16,6,.42);display:flex;align-items:flex-end;justify-content:center;animation:instF .2s ease}
+.inst-in{position:relative;width:100%;max-width:520px;margin:0;border-radius:22px 22px 0 0;padding:20px 18px calc(18px + env(safe-area-inset-bottom));max-height:88vh;overflow:auto;animation:instU .28s cubic-bezier(.2,.8,.2,1)}
+.inst-x{position:absolute;top:10px;right:10px;width:40px;height:40px;border:0;border-radius:50%;background:var(--soft);color:var(--ink);font-size:18px;cursor:pointer}
+.inst-h{display:flex;gap:12px;align-items:center;padding-right:40px}.inst-h img{width:56px;height:56px;border-radius:14px;box-shadow:0 2px 8px rgba(90,46,20,.18);flex:none}
+.inst-h b{display:block;font-family:Sora,sans-serif;font-size:calc(17px*var(--fz,1));margin-bottom:2px}
+.inst-s{list-style:none;margin:16px 0 4px;padding:0;display:grid;gap:10px;counter-reset:st}
+.inst-s li{display:flex;gap:12px;align-items:center;background:var(--soft);border-radius:14px;padding:10px 12px;counter-increment:st;line-height:1.35}
+.inst-s li::before{content:counter(st);flex:none;width:24px;height:24px;border-radius:50%;background:var(--brand);color:var(--brand-ink);font:700 13px/24px Sora,sans-serif;text-align:center}
+.inst-i{flex:none;width:44px;height:44px;border-radius:11px;background:var(--surface);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;color:#0a7aff}
+.inst-i svg{width:24px;height:24px}.inst-t{width:auto;padding:0 10px;font-weight:700;font-size:15px}
+.inst .cta{margin-top:14px}
+@media (min-width:700px){.inst{align-items:center}.inst-in{border-radius:22px}}
+@keyframes instF{from{opacity:0}}@keyframes instU{from{transform:translateY(40px);opacity:0}}
+@media (prefers-reduced-motion:reduce){.inst,.inst-in{animation:none}}
 </style>
 </head>
 <body>

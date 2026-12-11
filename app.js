@@ -350,6 +350,7 @@ function route() {
   ({ '': vLanding, connexion: vLogin, inscription: vSignup, 'mot-de-passe': vForgot, 'nouveau-mdp': vNewPass,
      accueil: vHome, cartes: vCards, dossiers: vCases, dossier: () => vCase(arg), profil: vProfile, examen: vExam, stats: vStats, outils: vTools, qcm: vQcm, signalements: vReports, parametres: vSettings }[r] || vLanding)();
   if (leave && user) leaveBar(leave);
+  if (!r || r === 'accueil') instAuto(); else { clearTimeout(instTo); instClose(); }
 }
 let lbt; function leaveBar(L) {
   const b = document.createElement('div'); b.id = 'lbar'; b.className = 'card lbar'; b.setAttribute('role', 'status');
@@ -1684,8 +1685,9 @@ function vSettings() {
     <label style="margin:8px 0 0">Plein écran</label>
     ${standalone() ? '<div class="muted sm">QROCrine est déjà ouvert comme une application, en plein écran.</div>'
     : fsOk() && !isIOS() ? `<label class="sw" style="margin-top:0"><input type="checkbox" id="fsOn"${fsOn() ? ' checked' : ''}> <span>Masquer les barres du navigateur pendant la révision</span></label>`
-    : isIOS() ? '<div class="muted sm">Sur iPhone, Safari ne permet pas le plein écran d\'une page. Pour ouvrir QROCrine en plein écran comme une application : touche <b>Partager</b>, puis <b>Sur l\'écran d\'accueil</b>, puis ouvre QROCrine depuis son icône.</div>'
+    : isIOS() ? '<div class="muted sm">Sur iPhone, Safari ne permet pas le plein écran d\'une page. Installe l\'appli QROCrine (section Application, plus bas) : elle s\'ouvre en plein écran depuis son icône.</div>'
     : '<div class="muted sm">Ce navigateur ne permet pas le plein écran. Tu peux installer QROCrine comme une application depuis le menu du navigateur.</div>'}</div>
+   <div class="sect">Application</div><div class="card tile" id="instB">${instBlk()}</div>
    <div class="sect">Minuteur Pomodoro</div><div class="card tile">
     <label class="sw"><input type="checkbox" id="poOn"${poGet() ? ' checked' : ''}> <span><b>Travailler en Pomodoro</b><br><span class="muted">Des séances de travail entrecoupées de pauses, avec une pause plus longue toutes les ${PO.n} séances. Le minuteur reste en haut de l'écran et ne bloque jamais les questions.</span></span></label>
     <div class="pogrid"><label>Travail${sel('poW', [15, 20, 25, 30, 40, 50], PO.w, ' min')}</label><label>Pause${sel('poS', [3, 5, 10], PO.s, ' min')}</label>
@@ -1727,6 +1729,7 @@ function vSettings() {
   const gSave = () => { prefSet('garde', { n: +$('gN').value, min: +$('gM').value }); toast('Mode garde : ' + gardeTxt()); };
   $('gN').onchange = gSave; $('gM').onchange = gSave;
   $('gGo').onclick = () => startGarde('all');
+  instBind();
 }
 /* ───────── Signalements (administratrice) ───────── */
 let rpF = 'todo';
@@ -1873,9 +1876,68 @@ function vTools() {
   });
 }
 
+/* ───────── Installer l'appli : gratuit, sans App Store ni Play Store ─────────
+   iPhone et iPad : Partager → Sur l'écran d'accueil → Ajouter (carte illustrée, montrée une fois, retrouvable dans Paramètres).
+   Android et ordinateur : bouton « Installer » du navigateur (événement beforeinstallprompt). */
+let instEv = null;
+const isMob = () => isIOS() || /Android/i.test(navigator.userAgent);
+const iosOther = () => /CriOS|FxiOS|EdgiOS|OPiOS/.test(navigator.userAgent);
+const instCan = () => !standalone() && (isIOS() || !!instEv);
+const SVI = { share: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M8 7l4-4 4 4"/><path d="M8.5 10H6.5a1.5 1.5 0 0 0-1.5 1.5v8A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5v-8a1.5 1.5 0 0 0-1.5-1.5h-2"/></svg>',
+  plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M12 8v8M8 12h8"/></svg>' };
+function instBlk() {
+  if (standalone()) return '<div><b>QROCrine est installée sur cet appareil.</b></div><div class="muted sm">Elle s\'ouvre depuis son icône, en plein écran. Les questions restent disponibles sans connexion ; ta progression se synchronise dès que le réseau revient.</div>';
+  const why = '<div class="muted sm">Gratuit, sans App Store ni Play Store : une icône sur ton écran d\'accueil, QROCrine en plein écran, et les questions même sans connexion.</div>';
+  if (isIOS()) return `<div><b>Installer l'appli sur ton ${/iPad/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) ? 'iPad' : 'iPhone'}</b></div>${why}<div class="cta" style="justify-content:flex-start"><button class="btn pri" type="button" id="instO">Voir comment faire</button></div>`;
+  if (instEv) return `<div><b>Installer l'appli</b></div>${why}<div class="cta" style="justify-content:flex-start"><button class="btn pri" type="button" id="instO">Installer</button></div>`;
+  return `<div><b>Installer l'appli</b></div>${why}<div class="muted sm">Dans le menu du navigateur (⋮ ou ☰), choisis <b>Installer l'application</b> ou <b>Ajouter à l'écran d'accueil</b>.</div>`;
+}
+function instBind() { const b = $('instO'); if (b) b.onclick = () => isIOS() ? instSheet() : instPrompt(); }
+function instRefresh() { const b = $('instB'); if (b) { b.innerHTML = instBlk(); instBind(); } }
+async function instPrompt() {
+  if (!instEv) return; const ev = instEv; instClose();
+  try { ev.prompt(); const r = await ev.userChoice; if (r && r.outcome === 'accepted') instEv = null; } catch (e) { }
+  local.set('qrocrine_inst', 1); instRefresh();
+}
+let instFocus = null;
+function instClose() { const o = $('inst'); if (!o) return; o.remove(); document.removeEventListener('keydown', instKey); if (instFocus && instFocus.focus) instFocus.focus(); }
+function instKey(e) { if (e.key === 'Escape') instClose(); }
+function instSheet() {
+  if ($('inst') || !instCan()) return; local.set('qrocrine_inst', 1);
+  const ios = isIOS(), o = document.createElement('div');
+  o.id = 'inst'; o.className = 'inst'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true'); o.setAttribute('aria-labelledby', 'instT');
+  const s1 = iosOther() ? 'Touche <b>Partager</b>, en haut à droite à côté de l\'adresse.' : 'Touche <b>Partager</b>, en bas de Safari.<br><span class="muted sm">Si tu ne le vois pas : touche d\'abord <b>⋯</b> en bas à droite.</span>';
+  o.innerHTML = `<div class="card inst-in"><button type="button" class="inst-x" aria-label="Fermer">✕</button>
+   <div class="inst-h"><img src="icon-192.png" alt=""><div><b id="instT">Installer l'appli QROCrine</b><span class="muted sm">Gratuit, sans App Store : une icône sur ton écran d'accueil, en plein écran, et les questions même sans connexion.</span></div></div>
+   ${ios ? `<ol class="inst-s"><li><span class="inst-i">${SVI.share}</span><span>${s1}</span></li>
+     <li><span class="inst-i">${SVI.plus}</span><span>Choisis <b>Sur l'écran d'accueil</b>.<br><span class="muted sm">Fais défiler la liste vers le bas si besoin.</span></span></li>
+     <li><span class="inst-i inst-t">Ajouter</span><span>Touche <b>Ajouter</b> en haut à droite.<br><span class="muted sm">Laisse « Ouvrir comme app web » activé s'il apparaît.</span></span></li></ol>
+     <div class="muted sm">Ensuite, ouvre QROCrine depuis sa nouvelle icône. Tu retrouves ces étapes dans Paramètres.</div>
+     <div class="cta"><button class="btn" type="button" id="instL">Plus tard</button></div>`
+   : `<div class="cta"><button class="btn pri big" type="button" id="instG">Installer</button><button class="btn" type="button" id="instL">Plus tard</button></div><div class="muted sm" style="margin-top:8px">Tu retrouves ce bouton dans Paramètres.</div>`}</div>`;
+  instFocus = document.activeElement; document.body.appendChild(o);
+  o.onclick = e => { if (e.target === o) instClose(); };
+  o.querySelector('.inst-x').onclick = instClose; $('instL').onclick = instClose;
+  const g = $('instG'); if (g) g.onclick = instPrompt;
+  document.addEventListener('keydown', instKey); o.querySelector('.inst-x').focus({ preventScroll: true });
+}
+/* montrée une seule fois, sur la page d'accueil ou de présentation, jamais en pleine révision */
+let instTo = null;
+function instAuto() {
+  clearTimeout(instTo); if (local.get('qrocrine_inst', 0) || !isMob() || !instCan()) return;
+  instTo = setTimeout(() => { if (/^#?\/?(accueil)?$/.test(location.hash) && !$('upd') && !document.querySelector('.figlb') && instCan() && !local.get('qrocrine_inst', 0)) instSheet(); }, 2500);
+}
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); instEv = e; instRefresh(); instAuto(); });
+window.addEventListener('appinstalled', () => { instEv = null; local.set('qrocrine_inst', 1); instClose(); instRefresh(); toast('QROCrine est installée : retrouve-la sur ton écran d\'accueil.', 4000); });
+
 /* ───────── Démarrage ───────── */
 readApply();
-if ('serviceWorker' in navigator && (location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname))) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => { }));
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname))) window.addEventListener('load', () => {
+  navigator.serviceWorker.register('sw.js').catch(() => { });
+  /* fiches et figures des dossiers gardées sur l'appareil pour réviser sans connexion (sauf mode économie de données) */
+  const sd = navigator.connection && navigator.connection.saveData;
+  if (!sd) navigator.serviceWorker.ready.then(r => setTimeout(() => { if (r.active) r.active.postMessage({ type: 'warm' }); }, 8000)).catch(() => { });
+});
 (async () => {
   const last = local.get('qrocrine_last_user', null);
   try { await initBackend(); } catch (e) {
