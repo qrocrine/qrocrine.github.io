@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "io.github.qrocrine",
+      "sha256_cert_fingerprints": [
+        "33:51:B5:4A:BD:E5:6F:B9:09:C9:29:96:68:66:85:10:81:C9:C0:64:FC:97:89:72:6F:15:FA:60:A5:BC:24:14"
+      ]
+    }
+  }
+]
