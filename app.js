@@ -524,14 +524,27 @@ function vHome() {
 
 /* ───────── Mode garde ───────── */
 const GBAK = 'qrocrine_cards_state_bak'; let gTimer = null;
+/* Écran d'accueil du mode garde : le chrono ne démarre qu'au bouton « On y va » */
 function startGarde(spe) {
   const pool = CARDS.filter(c => (c.s || 1) === 3 && (spe === 'all' || !spe || c.m === spe));
   if (!pool.length) return toast('Aucune carte ★★★ disponible');
+  const G = prefs().garde; clearInterval(gTimer); window.scrollTo(0, 0);
+  app.innerHTML = `<div class="gintro"><div class="card gcard">
+    <svg class="gmoon" viewBox="0 0 24 24" width="40" height="40" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+    <p class="gq">La nuit est longue, la série est courte. On y va ?</p>
+    <p class="muted gm">${G.n} questions ★★★ · ${G.min} minutes</p>
+    <button class="btn pri big" type="button" id="gStart">On y va</button>
+    <button class="gback" type="button" id="gBack">Retour</button></div></div>`;
+  $('gStart').onclick = () => gardeGo(spe); $('gBack').onclick = () => route();
+  $('gStart').focus({ preventScroll: true });
+}
+function gardeGo(spe) {
+  const pool = CARDS.filter(c => (c.s || 1) === 3 && (spe === 'all' || !spe || c.m === spe));
   const cur = local.get('qrocrine_cards_state', {}) || {};
   if (!cur.garde) local.set(GBAK, cur);
   const G = prefs().garde, ids = shuf(pool).slice(0, G.n).map(c => c.id);
   local.set('qrocrine_cards_state', Object.assign({}, cur, { retry: ids, rlab: 'Mode garde', pos: 0, garde: Date.now() + 36e5, gend: Date.now() + G.min * 60e3, gspe: spe || 'all' }));
-  keepRetry = true; if (location.hash === '#/cartes') vCards(); else go('cartes');
+  keepRetry = true; if (location.hash === '#/cartes') { vCards(); window.scrollTo(0, 0); } else go('cartes');
 }
 function endGarde() {
   clearInterval(gTimer); const b = local.get(GBAK, null);
