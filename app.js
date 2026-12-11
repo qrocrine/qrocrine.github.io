@@ -90,7 +90,7 @@ let sb = null, user = null, progress = {}, authLinkErr = false, ADMIN = false;
    Objectif du jour, série de jours, révision espacée, journal des réponses (tableau de bord),
    examens blancs et paliers. Copie locale d'abord ; envoi groupé toutes les 3 s au plus.
    Sans la table user_state dans Supabase, tout reste local, sans message. */
-const SYNC_KEYS = ['qrocrine_goal', 'qrocrine_srs_on', 'qrocrine_srs', 'qrocrine_daily', 'qrocrine_log', 'qrocrine_exams', 'qrocrine_exam', 'qrocrine_exam_setup', 'qrocrine_milestones', 'qrocrine_plan', 'qrocrine_qdj'];
+const SYNC_KEYS = ['qrocrine_prefs', 'qrocrine_goal', 'qrocrine_srs_on', 'qrocrine_srs', 'qrocrine_daily', 'qrocrine_log', 'qrocrine_exams', 'qrocrine_exam', 'qrocrine_exam_setup', 'qrocrine_milestones', 'qrocrine_plan', 'qrocrine_qdj'];
 let syncOff = false, syncQuiet = false, syncBusy = false, syncT = null, syncAt = 0;
 const smeta = () => 'qrocrine_smeta_' + user.id;
 const SRS_DONE = 8.64e15; // carte acquise en révision espacée (gardée pour ne pas revenir d'un autre appareil)
@@ -319,14 +319,14 @@ const parcBadge = () => PARC ? `<a class="pbadge" href="#/profil" title="Mon par
 const displayName = () => user ? ((user.user_metadata && user.user_metadata.full_name) || user.name || (user.email || '').split('@')[0]) : '';
 
 /* ───────── Routage ───────── */
-const AUTH_ROUTES = ['accueil', 'cartes', 'qcm', 'dossiers', 'dossier', 'profil', 'examen', 'stats', 'outils', 'signalements'];
+const AUTH_ROUTES = ['accueil', 'cartes', 'qcm', 'dossiers', 'dossier', 'profil', 'examen', 'stats', 'outils', 'signalements', 'parametres'];
 let lastR = '';
 function route() {
   const h = location.hash.replace(/^#\/?/, ''); const [r, arg] = h.split('/');
   const leave = user && lastR === 'cartes' && r !== 'cartes' && cs && list.length && !done && cs.pos > 0 ? { rem: list.length - cs.pos, pos: cs.pos, n: list.length } : null;
   lastR = r || ''; const lb = $('lbar'); if (lb) lb.remove(); clearInterval(exTimer); clearInterval(gTimer);
   document.body.classList.toggle('authed', !!user);
-  $('nav').classList.toggle('hidden', !user); $('tabbar').classList.toggle('hidden', !user);
+  $('nav').classList.toggle('hidden', !user); $('tabbar').classList.toggle('hidden', !user); $('gear').classList.toggle('hidden', !user); poUI();
   document.querySelectorAll('[data-r]').forEach(a => { const on = a.dataset.r === (r === 'dossier' ? 'dossiers' : r === 'signalements' ? 'profil' : r); a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   if (!user && AUTH_ROUTES.includes(r)) return go('connexion');
   if (user && (!r || r === 'connexion' || r === 'inscription')) return go('accueil');
@@ -334,7 +334,7 @@ function route() {
   if (user && !PARC && AUTH_ROUTES.includes(r)) { window.scrollTo(0, 0); return vParcours(); }
   window.scrollTo(0, 0);
   ({ '': vLanding, connexion: vLogin, inscription: vSignup, 'mot-de-passe': vForgot, 'nouveau-mdp': vNewPass,
-     accueil: vHome, cartes: vCards, dossiers: vCases, dossier: () => vCase(arg), profil: vProfile, examen: vExam, stats: vStats, outils: vTools, qcm: vQcm, signalements: vReports }[r] || vLanding)();
+     accueil: vHome, cartes: vCards, dossiers: vCases, dossier: () => vCase(arg), profil: vProfile, examen: vExam, stats: vStats, outils: vTools, qcm: vQcm, signalements: vReports, parametres: vSettings }[r] || vLanding)();
   if (leave && user) leaveBar(leave);
 }
 let lbt; function leaveBar(L) {
@@ -496,7 +496,7 @@ function vHome() {
     sugg.push(`<div class="sg"><div><b>Point faible : ${esc(o.cn)}</b><div class="muted">${kc[wk]} cartes à revoir dans ce cours</div></div><a class="btn" href="#/cartes" id="goWeak">Travailler ce cours</a></div>`); }
   if (!sugg.length) sugg.push(`<div class="sg"><div><b>Commencer une série</b><div class="muted">Choisis un cours ou tout le programme.</div></div><a class="btn pri" href="#/cartes">Commencer</a></div>`);
   app.innerHTML = `<div class="hello"><img src="logo.svg" alt=""><div style="flex:1"><h1 style="margin:0">Bonjour ${esc(displayName())}</h1><div class="muted">Quelques QROC aujourd'hui ? ${parcBadge()}</div></div><a class="btn" href="#/stats">Tableau de bord</a><a class="btn" href="#/outils">Outils</a></div>
-  <div class="grid2">${goalCard}<div class="card tile"><h3>Pour aujourd'hui</h3>${sugg.join('')}<div class="sg"><div><b>Mode garde</b><div class="muted">10 questions ★★★ mélangées, 10 minutes</div></div><button class="btn" type="button" id="goGarde">Lancer</button></div></div></div>
+  <div class="grid2">${goalCard}<div class="card tile"><h3>Pour aujourd'hui</h3>${sugg.join('')}<div class="sg"><div><b>Mode garde</b><div class="muted">${gardeTxt()}</div></div><button class="btn" type="button" id="goGarde">Lancer</button></div></div></div>
   ${qdjCard()}
   <div class="grid2" style="margin-top:14px">
    <div class="card tile"><h3>QROC</h3><div><span class="big">${cc.ok}</span> <span class="muted">/ ${cc.n} sues</span></div>${barHTML(cc)}
@@ -529,8 +529,8 @@ function startGarde(spe) {
   if (!pool.length) return toast('Aucune carte ★★★ disponible');
   const cur = local.get('qrocrine_cards_state', {}) || {};
   if (!cur.garde) local.set(GBAK, cur);
-  const ids = shuf(pool).slice(0, 10).map(c => c.id);
-  local.set('qrocrine_cards_state', Object.assign({}, cur, { retry: ids, rlab: 'Mode garde', pos: 0, garde: Date.now() + 36e5, gend: Date.now() + 600e3, gspe: spe || 'all' }));
+  const G = prefs().garde, ids = shuf(pool).slice(0, G.n).map(c => c.id);
+  local.set('qrocrine_cards_state', Object.assign({}, cur, { retry: ids, rlab: 'Mode garde', pos: 0, garde: Date.now() + 36e5, gend: Date.now() + G.min * 60e3, gspe: spe || 'all' }));
   keepRetry = true; if (location.hash === '#/cartes') vCards(); else go('cartes');
 }
 function endGarde() {
@@ -548,7 +548,7 @@ function gardeTick() {
   const up = () => {
     const left = cs.gend - Date.now();
     if (!document.body.contains(el)) return clearInterval(gTimer);
-    if (left <= 0) { clearInterval(gTimer); el.remove(); if (!done) { done = true; toast('Les 10 minutes sont écoulées'); render(); } return; }
+    if (left <= 0) { clearInterval(gTimer); el.remove(); if (!done) { done = true; toast('Le temps du mode garde est écoulé'); render(); } return; }
     const t = Math.ceil(left / 1000); el.textContent = `⏱ ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; el.classList.toggle('low', t <= 60);
   };
   up(); gTimer = setInterval(up, 1000);
@@ -600,7 +600,7 @@ function vCards() {
    <select id="fStatus" aria-label="Statut"><option value="all">Toutes les cartes</option><option value="new">Jamais vues</option><option value="ko">À revoir</option><option value="ok">Sues</option><option value="fav">Favoris</option>${srsOn() ? '<option value="due">À revoir aujourd\'hui</option>' : ''}</select>
    <select id="fLen" aria-label="Longueur de la série">${lenOpts(cs.len, 1)}</select></div>
   <div class="ctrl"><input type="search" id="fSearch" aria-label="Rechercher dans les QROC" placeholder="Rechercher (ex. Kallmann, FIB-4, finérénone)">
-   <button class="tog${cs.shuffle ? ' on' : ''}" id="shuffle">Mélanger</button><button class="tog${cs.write ? ' on' : ''}" id="write">Écrire ma réponse</button><button class="tog" type="button" id="garde" title="10 questions ★★★ mélangées, 10 minutes">Mode garde</button></div></div>
+   <button class="tog${cs.shuffle ? ' on' : ''}" id="shuffle">Mélanger</button><button class="tog${cs.write ? ' on' : ''}" id="write">Écrire ma réponse</button><button class="tog" type="button" id="garde" title="${gardeTxt()}">Mode garde</button></div></div>
   <div class="meta"><span id="count"></span><span id="score"></span></div><div class="bar" id="bar" style="margin-bottom:12px"></div>
   <div id="stage"></div>
   <div class="pn sticky"><button class="btn" id="prev">← Précédente</button><button class="btn pri" id="next">Suivante →</button></div>${kbHelp('c')}`;
@@ -1146,13 +1146,15 @@ async function sendReport(id, motif, body) {
 }
 
 /* ───────── Réglages de lecture ───────── */
-const readGet = () => Object.assign({ fs: 1, th: 'auto' }, local.get('qrocrine_read', {}));
+const readGet = () => Object.assign({ fs: 1, th: 'auto', ff: 'std' }, local.get('qrocrine_read', {}));
+const FONTS = { atk: 'atkinson-hyperlegible', serif: 'literata' };
 function readApply() {
   const r = readGet(), h = document.documentElement;
   h.style.setProperty('--fz', String(r.fs || 1));
-  if (r.th === 'light' || r.th === 'dark') h.dataset.theme = r.th; else delete h.dataset.theme;
-  const dark = r.th === 'dark' || (r.th !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
-  const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = dark ? '#141019' : '#fff8ee';
+  if (r.th === 'light' || r.th === 'dark' || r.th === 'sepia') h.dataset.theme = r.th; else delete h.dataset.theme;
+  if (FONTS[r.ff]) h.dataset.font = r.ff; else delete h.dataset.font;
+  const dark = r.th === 'dark' || (r.th === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.querySelectorAll('meta[name="theme-color"]').forEach(m => { m.content = r.th === 'sepia' ? '#f3e9d2' : r.th === 'auto' || !r.th ? (m.media.includes('dark') ? '#141019' : '#fff8ee') : dark ? '#141019' : '#fff8ee'; });
 }
 function readSet(p) { local.set('qrocrine_read', Object.assign(readGet(), p)); readApply(); }
 
@@ -1517,21 +1519,12 @@ function exDone(E) {
 /* ───────── Profil ───────── */
 function vProfile() {
   const cc = counts(CARDS.map(c => c.id)), dc = counts(CASES.flatMap(caseIds));
-  const P = planGet(), RD = readGet();
+  const P = planGet();
   const favs = Object.keys(notes).filter(id => notes[id] && (notes[id].fav || notes[id].body) && idInScope(id));
   app.innerHTML = `<h2>Mon profil</h2><div class="card tile">
    <div><b>${esc(displayName())}</b><div class="muted">${esc(user.email || '')}</div></div>
    <div class="legend"><span><b>${cc.ok}</b> QROC sues</span><span><b>${cc.ko}</b> à revoir</span><span><b>${dc.ok}</b> questions de dossiers réussies</span></div>
-   <div class="cta" style="justify-content:flex-start"><a class="btn" href="#/stats">Tableau de bord</a><a class="btn" href="#/examen">Examen blanc</a></div></div>
-   <div class="sect">Mon parcours</div><div class="card tile">
-    <div>Tu prépares : <b>${esc(PARC_LONG[PARC] || '')}</b></div>
-    <div class="seg" id="pcS">${['e1', 'd1', 'dems'].map(v => `<button type="button" data-v="${v}" class="${PARC === v ? 'on' : ''}">${PARC_LAB[v]}</button>`).join('')}</div>
-    <div class="muted" style="font-size:calc(14px*var(--fz,1))">Ta progression est conservée quel que soit le parcours : seules les questions affichées changent.</div>
-    <div id="pcC" class="hidden"><span id="pcCt"></span> <button class="btn pri" id="pcYes">Confirmer</button> <button class="btn" id="pcNo">Annuler</button></div></div>
-   <div class="sect">Réglages de révision</div><div class="card tile">
-   <label for="goal" style="margin:0">Objectif du jour (questions de QROC et de dossiers)</label>
-   <select id="goal" style="max-width:260px"><option value="10">10 questions</option><option value="20">20 questions</option><option value="40">40 questions</option></select>
-   <label class="sw"><input type="checkbox" id="srs"${srsOn() ? ' checked' : ''}> <span><b>Activer la révision espacée</b><br><span class="muted">Les cartes marquées « à revoir » reviennent après 1 jour, puis 3 jours, puis 7 jours, dans « À revoir aujourd'hui ».</span></span></label></div>
+   <div class="cta" style="justify-content:flex-start"><a class="btn pri" href="#/parametres">Paramètres</a><a class="btn" href="#/stats">Tableau de bord</a><a class="btn" href="#/examen">Examen blanc</a></div></div>
    <div class="sect">Planning jusqu'à l'examen</div><div class="card tile">
    <label class="sw"><input type="checkbox" id="plOn"${P.on ? ' checked' : ''}> <span><b>Activer mon planning</b><br><span class="muted">Indique la date de ton examen : le site répartit les cours qui restent à travailler jour par jour, et garde les 7 derniers jours pour la révision globale.</span></span></label>
    <div id="plF"${P.on ? '' : ' hidden'}>
@@ -1540,9 +1533,6 @@ function vProfile() {
     <label${scoped() ? ' hidden' : ''}>Années</label><div class="chk"${scoped() ? ' hidden' : ''}>${[1, 2].map(y => `<label><input type="checkbox" class="plY" value="${y}"${P.years.includes(y) ? ' checked' : ''}> ${YR(y)}</label>`).join('')}</div>
     <div class="cta" style="justify-content:flex-start;margin-top:10px"><button class="btn pri" id="plS">Enregistrer le planning</button></div>
     <div id="plR" class="muted" style="font-size:calc(15px*var(--fz,1))">${planSummary()}</div></div></div>
-   <div class="sect">Lecture</div><div class="card tile">
-    <label style="margin:0">Taille du texte</label><div class="seg" id="rdF">${[['1', 'Normal'], ['1.12', 'Grand'], ['1.25', 'Très grand']].map(([v, l]) => `<button type="button" data-v="${v}" class="${String(RD.fs) === v ? 'on' : ''}">${l}</button>`).join('')}</div>
-    <label style="margin:8px 0 0">Thème</label><div class="seg" id="rdT">${[['auto', 'Automatique'], ['light', 'Clair'], ['dark', 'Sombre']].map(([v, l]) => `<button type="button" data-v="${v}" class="${RD.th === v ? 'on' : ''}">${l}</button>`).join('')}</div></div>
    <div class="sect">Mes favoris et notes</div><div class="card tile" id="favL">${favs.length ? favList(favs) : '<p class="muted" style="margin:0">Aucun favori pour l\'instant. Touche « ☆ Favori » ou « Ma note » sous une question pour la retrouver ici.</p>'}</div>
    <div class="sect">Progression</div><div class="card tile">
    <p class="muted" style="margin:0">Remettre à zéro efface définitivement les « sue » et « à revoir » choisis.</p>
@@ -1552,26 +1542,153 @@ function vProfile() {
    <div class="sect">Compte</div><div class="card tile"><div class="cta" style="justify-content:flex-start">
    ${DEMO ? '' : '<a class="btn" href="#/nouveau-mdp">Changer mon mot de passe</a>'}<button class="btn" id="out">Se déconnecter</button></div></div>
    <p class="muted" style="font-size:calc(14px*var(--fz,1));margin-top:18px">Contenu : version du ${esc(DATA.version || '')} · ${CARDS.length} QROC · ${CASES.length} dossiers${scoped() ? ' dans ton parcours' : ''}.</p>`;
-  $('goal').value = String(goalN()); $('goal').onchange = e => { local.set(uk('qrocrine_goal'), +e.target.value); toast('Objectif enregistré'); };
-  $('srs').onchange = e => { local.set(uk('qrocrine_srs_on'), e.target.checked); if (e.target.checked) srsSeed(); toast(e.target.checked ? 'Révision espacée activée' : 'Révision espacée désactivée'); };
   $('plOn').onchange = e => { const p = planGet(); p.on = e.target.checked; planSet(p); $('plF').hidden = !p.on; $('plR').innerHTML = planSummary(); toast(p.on ? 'Planning activé' : 'Planning désactivé'); };
   $('plS').onclick = () => { const p = planGet(); p.date = $('plD').value; p.mods = [...app.querySelectorAll('.plM:checked')].map(x => x.value); p.years = [...app.querySelectorAll('.plY:checked')].map(x => +x.value);
     if (!p.date) return toast('Indique la date de ton examen'); if (!scoped() && (!p.mods.length || !p.years.length)) return toast('Choisis au moins un module et une année');
     if (scoped()) { p.mods = [PARC === 'e1' ? 'endo' : 'diab']; p.years = [1]; }
     planSet(p); $('plR').innerHTML = planSummary(); toast('Planning enregistré'); };
-  $('rdF').querySelectorAll('button').forEach(b => b.onclick = () => { readSet({ fs: +b.dataset.v }); $('rdF').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); });
-  $('rdT').querySelectorAll('button').forEach(b => b.onclick = () => { readSet({ th: b.dataset.v }); $('rdT').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); });
   bindFavList($('favL'));
-  let pcTo = null;
-  $('pcS').querySelectorAll('button').forEach(b => b.onclick = () => { if (b.dataset.v === PARC) { $('pcC').classList.add('hidden'); return; } pcTo = b.dataset.v; $('pcCt').textContent = `Passer au parcours « ${PARC_LONG[pcTo]} » ? Ta progression est conservée.`; $('pcC').classList.remove('hidden'); });
-  $('pcNo').onclick = () => $('pcC').classList.add('hidden');
-  $('pcYes').onclick = async () => { if (!pcTo) return; $('pcYes').disabled = true; await parcSet(pcTo); toast('Parcours : ' + PARC_LAB[pcTo]); vProfile(); window.scrollTo(0, 0); };
   let what = null;
   const ask = (w, t) => { what = w; $('confT').textContent = t; $('conf').classList.remove('hidden'); };
   $('rC').onclick = () => ask('c', 'Effacer ta progression sur les QROC ?'); $('rD').onclick = () => ask('d:', 'Effacer ta progression sur les dossiers ?');
   $('no').onclick = () => $('conf').classList.add('hidden');
   $('yes').onclick = async () => { await resetProgress(what === 'c' ? 'c' : 'd:'); if (what === 'c') { local.set(uk('qrocrine_srs'), {}); local.set(uk('qrocrine_milestones'), {}); syncReset(['qrocrine_srs', 'qrocrine_milestones']); } toast('Progression effacée'); vProfile(); };
   $('out').onclick = async () => { if (DEMO) { local.set('qrocrine_demo_user', null); user = null; } else { await sb.auth.signOut(); user = null; } local.set('qrocrine_last_user', null); progress = {}; notes = {}; PARC = null; CARDS = ALL_CARDS; CASES = ALL_CASES; buildKO(); go(''); };
+}
+
+/* ───────── Paramètres : affichage, Pomodoro, mode garde, révision, parcours ───────── */
+const PREF_D = { pomo: { w: 25, s: 5, l: 15, n: 4, snd: true }, garde: { n: 10, min: 10 } };
+const prefRaw = () => local.get(uk('qrocrine_prefs'), {}) || {};
+const prefs = () => { const p = prefRaw(); return { pomo: Object.assign({}, PREF_D.pomo, p.pomo), garde: Object.assign({}, PREF_D.garde, p.garde) }; };
+function prefSet(k, v) { if (!user) return; const p = prefRaw(); p[k] = v && typeof v === 'object' ? Object.assign({}, p[k], v) : v; local.set(uk('qrocrine_prefs'), p); }
+/* thème et taille du texte suivent le compte d'un appareil à l'autre */
+function prefRead() { if (!user) return; const p = prefRaw(), r = readGet();
+  if (p.th === undefined && p.fs === undefined) { prefSet('th', r.th); prefSet('fs', r.fs); prefSet('ff', r.ff); return; }
+  if ((p.th && p.th !== r.th) || (p.fs && +p.fs !== +r.fs) || (p.ff && p.ff !== r.ff)) { local.set('qrocrine_read', Object.assign(r, p.th ? { th: p.th } : {}, p.fs ? { fs: +p.fs } : {}, p.ff ? { ff: p.ff } : {})); readApply(); } }
+/* police choisie : téléchargée d'abord, appliquée ensuite, pour éviter tout saut du texte */
+async function fontSet(v) { const f = FONTS[v];
+  if (f && document.fonts && document.fonts.load) { try { await Promise.race([Promise.all([400, 700].map(w => document.fonts.load(`${w} 16px "${v === 'atk' ? 'Atkinson Hyperlegible' : 'Literata'}"`))), new Promise(r => setTimeout(r, 4000))]); } catch (e) { } }
+  readSet({ ff: v }); prefSet('ff', v); }
+const fsOk = () => !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+const fsOn = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+const standalone = () => (window.matchMedia && matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches) || navigator.standalone === true;
+const isIOS = () => /iP(hone|od|ad)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+async function fsToggle(on) { const d = document.documentElement;
+  try { if (on && !fsOn()) await (d.requestFullscreen ? d.requestFullscreen({ navigationUI: 'hide' }) : d.webkitRequestFullscreen()); else if (!on && fsOn()) await (document.exitFullscreen ? document.exitFullscreen() : document.webkitExitFullscreen()); }
+  catch (e) { toast('Le plein écran a été refusé par le navigateur'); } }
+['fullscreenchange', 'webkitfullscreenchange'].forEach(ev => document.addEventListener(ev, () => { const c = $('fsOn'); if (c) c.checked = fsOn(); }));
+const gardeTxt = () => { const G = prefs().garde; return `${G.n} questions ★★★ mélangées, ${G.min} minutes`; };
+
+/* Minuteur Pomodoro : repères horaires enregistrés, il continue d'une page à l'autre et après un rechargement */
+let poT = null, poAC = null;
+const POK = () => uk('qrocrine_pomo');
+const poGet = () => user ? local.get(POK(), null) : null;
+const poDur = (ph, P) => (ph === 'work' ? P.w : ph === 'short' ? P.s : P.l) * 60000;
+const poLab = ph => ph === 'work' ? 'Travail' : ph === 'long' ? 'Grande pause' : 'Pause';
+function poNext(s, P) { if (s.ph === 'work') { s.n = (s.n || 0) + 1; s.ph = s.n % P.n === 0 ? 'long' : 'short'; } else s.ph = 'work'; s.end += poDur(s.ph, P); }
+function poUnlock() { try { if (!poAC) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) poAC = new AC(); } if (poAC && poAC.state === 'suspended') poAC.resume(); } catch (e) { } }
+document.addEventListener('pointerdown', () => { if (poAC && poAC.state === 'suspended' && poGet()) poAC.resume().catch(() => { }); }, { passive: true });
+function poSignal(ph, P, loud) {
+  toast(ph === 'work' ? `C'est reparti : ${P.w} minutes de travail.` : ph === 'long' ? `${P.n} séances faites. Grande pause de ${P.l} minutes.` : `Pause de ${P.s} minutes. Lève les yeux de l'écran.`, 5000);
+  if (!loud || !P.snd) return;
+  try { if (navigator.vibrate) navigator.vibrate([120, 80, 120]); } catch (e) { }
+  try { poUnlock(); if (!poAC) return; const t0 = poAC.currentTime + .02;
+    (ph === 'work' ? [523.25, 659.25] : [659.25, 523.25]).forEach((f, i) => { const o = poAC.createOscillator(), g = poAC.createGain(), s = t0 + i * .32;
+      o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(.0001, s); g.gain.exponentialRampToValueAtTime(.16, s + .03); g.gain.exponentialRampToValueAtTime(.0001, s + .6);
+      o.connect(g); g.connect(poAC.destination); o.start(s); o.stop(s + .65); }); } catch (e) { }
+}
+function poTick() {
+  const el = $('pomo'); if (!el) return; let s = poGet();
+  if (s && s.pz == null && s.end <= Date.now()) {
+    const P = prefs().pomo;
+    if (Date.now() - s.end > 36e5) { local.set(POK(), null); s = null; toast('Minuteur Pomodoro arrêté après une longue absence'); }
+    else { let k = 0; while (s.end <= Date.now() && k++ < 60) poNext(s, P); local.set(POK(), s); poSignal(s.ph, P, Date.now() - (s.end - poDur(s.ph, P)) < 9e4); poCtl(); }
+  }
+  if (!s) { el.hidden = true; $('poM').hidden = true; clearInterval(poT); poT = null; return; }
+  const left = s.pz != null ? s.pz : s.end - Date.now(), t = Math.max(0, Math.ceil(left / 1000));
+  el.hidden = false; el.className = 'pomo ' + (s.ph === 'work' ? 'w' : 'b') + (s.pz != null ? ' pz' : '');
+  el.querySelector('.po-l').textContent = s.pz != null ? 'En pause' : poLab(s.ph);
+  el.querySelector('.po-t').textContent = `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+}
+function poUI() { poTick(); if (poGet()) { if (!poT) poT = setInterval(poTick, 1000); } else { clearInterval(poT); poT = null; } poCtl(); }
+function poStart() { const P = prefs().pomo; poUnlock(); local.set(POK(), { ph: 'work', end: Date.now() + poDur('work', P), n: 0, pz: null }); poUI(); toast(`Pomodoro lancé : ${P.w} minutes de travail.`); }
+function poStop() { local.set(POK(), null); poUI(); }
+function poPause() { const s = poGet(); if (!s) return; if (s.pz != null) { s.end = Date.now() + s.pz; s.pz = null; } else s.pz = Math.max(0, s.end - Date.now()); local.set(POK(), s); poUI(); }
+function poSkip() { const s = poGet(); if (!s) return; const P = prefs().pomo, pz = s.pz != null; s.end = Date.now(); poNext(s, P); s.end = Date.now() + poDur(s.ph, P); s.pz = pz ? poDur(s.ph, P) : null; local.set(POK(), s); poUI(); toast(`${poLab(s.ph)} : ${poDur(s.ph, P) / 60000} minutes.`); }
+/* commandes : menu du minuteur et bloc de la page Paramètres */
+function poCtl() {
+  const s = poGet(), m = $('poM');
+  if (m) m.innerHTML = s ? `<div class="po-h">${s.pz != null ? 'En pause' : poLab(s.ph)} · séance ${Math.min((s.n || 0) + (s.ph === 'work' ? 1 : 0), 99)}</div><button type="button" data-a="p">${s.pz != null ? 'Reprendre' : 'Mettre en pause'}</button><button type="button" data-a="s">${s.ph === 'work' ? 'Passer à la pause' : 'Reprendre le travail'}</button><button type="button" data-a="x">Arrêter le minuteur</button><a href="#/parametres" data-a="r">Réglages</a>` : '';
+  const c = $('poC'); if (c) { c.hidden = !s; c.innerHTML = s ? `<button class="btn" type="button" data-a="p">${s.pz != null ? 'Reprendre' : 'Mettre en pause'}</button><button class="btn" type="button" data-a="s">${s.ph === 'work' ? 'Passer à la pause' : 'Reprendre le travail'}</button>` : ''; }
+  const on = $('poOn'); if (on) on.checked = !!s;
+}
+function poAct(a) { if (a === 'p') poPause(); else if (a === 's') poSkip(); else if (a === 'x') poStop(); }
+(() => {
+  const b = $('pomo'), m = $('poM'); if (!b || !m) return;
+  const close = () => { m.hidden = true; b.setAttribute('aria-expanded', 'false'); };
+  b.onclick = e => { e.stopPropagation(); poCtl(); m.hidden = !m.hidden; b.setAttribute('aria-expanded', String(!m.hidden)); };
+  m.onclick = e => { const x = e.target.closest('[data-a]'); if (!x) return; if (x.dataset.a !== 'r') poAct(x.dataset.a); close(); };
+  document.addEventListener('click', e => { if (!m.hidden && !m.contains(e.target) && e.target !== b) close(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !m.hidden) { close(); b.focus(); } });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') poTick(); });
+})();
+
+function vSettings() {
+  const RD = readGet(), P = prefs(), PO = P.pomo, G = P.garde;
+  const sel = (id, vals, cur, suf) => `<select id="${id}">${vals.map(v => `<option value="${v}"${+cur === v ? ' selected' : ''}>${v}${suf}</option>`).join('')}</select>`;
+  app.innerHTML = `<a class="back" href="#/profil">← Profil</a><h2>Paramètres</h2>
+   <div class="sect">Affichage</div><div class="card tile">
+    <label style="margin:0">Thème</label><div class="seg" id="rdT">${[['light', 'Clair'], ['sepia', 'Sépia'], ['dark', 'Sombre'], ['auto', 'Automatique']].map(([v, l]) => `<button type="button" data-v="${v}" class="${RD.th === v ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <div class="muted sm">Sépia : fond crème et texte brun, plus doux pour les yeux sur de longues séances. Automatique suit le réglage clair ou sombre de ton téléphone ou de ton ordinateur.</div>
+    <label style="margin:8px 0 0">Police</label><div class="seg" id="rdP">${[['std', 'Standard', ''], ['atk', 'Très lisible', 'Atkinson Hyperlegible'], ['serif', 'Lecture', 'Literata']].map(([v, l, f]) => `<button type="button" data-v="${v}" class="${RD.ff === v ? 'on' : ''}"${f ? ` style="font-family:'${f}'" title="${f}"` : ''}>${l}</button>`).join('')}</div>
+    <div class="muted sm">Très lisible : lettres bien distinctes, pensée pour les lecteurs fatigués ou malvoyants. Lecture : police à empattements, comme un livre.</div>
+    <label style="margin:8px 0 0">Taille du texte</label><div class="seg" id="rdF">${[['1', 'Normal'], ['1.12', 'Grand'], ['1.25', 'Très grand']].map(([v, l]) => `<button type="button" data-v="${v}" class="${String(RD.fs) === v ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <label style="margin:8px 0 0">Plein écran</label>
+    ${standalone() ? '<div class="muted sm">QROCrine est déjà ouvert comme une application, en plein écran.</div>'
+    : fsOk() && !isIOS() ? `<label class="sw" style="margin-top:0"><input type="checkbox" id="fsOn"${fsOn() ? ' checked' : ''}> <span>Masquer les barres du navigateur pendant la révision</span></label>`
+    : isIOS() ? '<div class="muted sm">Sur iPhone, Safari ne permet pas le plein écran d\'une page. Pour ouvrir QROCrine en plein écran comme une application : touche <b>Partager</b>, puis <b>Sur l\'écran d\'accueil</b>, puis ouvre QROCrine depuis son icône.</div>'
+    : '<div class="muted sm">Ce navigateur ne permet pas le plein écran. Tu peux installer QROCrine comme une application depuis le menu du navigateur.</div>'}</div>
+   <div class="sect">Minuteur Pomodoro</div><div class="card tile">
+    <label class="sw"><input type="checkbox" id="poOn"${poGet() ? ' checked' : ''}> <span><b>Travailler en Pomodoro</b><br><span class="muted">Des séances de travail entrecoupées de pauses, avec une pause plus longue toutes les ${PO.n} séances. Le minuteur reste en haut de l'écran et ne bloque jamais les questions.</span></span></label>
+    <div class="pogrid"><label>Travail${sel('poW', [15, 20, 25, 30, 40, 50], PO.w, ' min')}</label><label>Pause${sel('poS', [3, 5, 10], PO.s, ' min')}</label>
+     <label>Grande pause${sel('poL', [10, 15, 20, 30], PO.l, ' min')}</label><label>Grande pause après${sel('poN', [2, 3, 4, 5, 6], PO.n, ' séances')}</label></div>
+    <label class="sw"><input type="checkbox" id="poSnd"${PO.snd ? ' checked' : ''}> <span>Petit signal sonore et vibration à chaque changement</span></label>
+    <div class="cta" id="poC" style="justify-content:flex-start" hidden></div></div>
+   <div class="sect">Mode garde</div><div class="card tile">
+    <div class="muted">Une série courte de QROC ★★★ tirées au hasard, en temps limité, comme une question posée en garde.</div>
+    <div class="pogrid"><label>Questions${sel('gN', [5, 10, 15, 20], G.n, ' questions')}</label><label>Durée${sel('gM', [5, 10, 15, 20], G.min, ' min')}</label></div>
+    <div class="cta" style="justify-content:flex-start"><button class="btn pri" type="button" id="gGo">Lancer le mode garde</button></div></div>
+   <div class="sect">Mon parcours</div><div class="card tile">
+    <div>Tu prépares : <b>${esc(PARC_LONG[PARC] || '')}</b></div>
+    <div class="seg" id="pcS">${['e1', 'd1', 'dems'].map(v => `<button type="button" data-v="${v}" class="${PARC === v ? 'on' : ''}">${PARC_LAB[v]}</button>`).join('')}</div>
+    <div class="muted" style="font-size:calc(14px*var(--fz,1))">Ta progression est conservée quel que soit le parcours : seules les questions affichées changent.</div>
+    <div id="pcC" class="hidden"><span id="pcCt"></span> <button class="btn pri" id="pcYes">Confirmer</button> <button class="btn" id="pcNo">Annuler</button></div></div>
+   <div class="sect">Réglages de révision</div><div class="card tile">
+   <label for="goal" style="margin:0">Objectif du jour (questions de QROC et de dossiers)</label>
+   <select id="goal" style="max-width:260px"><option value="10">10 questions</option><option value="20">20 questions</option><option value="40">40 questions</option></select>
+   <label class="sw"><input type="checkbox" id="srs"${srsOn() ? ' checked' : ''}> <span><b>Activer la révision espacée</b><br><span class="muted">Les cartes marquées « à revoir » reviennent après 1 jour, puis 3 jours, puis 7 jours, dans « À revoir aujourd'hui ».</span></span></label></div>
+`;
+  $('rdF').querySelectorAll('button').forEach(b => b.onclick = () => { readSet({ fs: +b.dataset.v }); $('rdF').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); });
+  $('rdT').querySelectorAll('button').forEach(b => b.onclick = () => { readSet({ th: b.dataset.v }); $('rdT').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); });
+  $('goal').value = String(goalN()); $('goal').onchange = e => { local.set(uk('qrocrine_goal'), +e.target.value); toast('Objectif enregistré'); };
+  $('srs').onchange = e => { local.set(uk('qrocrine_srs_on'), e.target.checked); if (e.target.checked) srsSeed(); toast(e.target.checked ? 'Révision espacée activée' : 'Révision espacée désactivée'); };
+  let pcTo = null;
+  $('pcS').querySelectorAll('button').forEach(b => b.onclick = () => { if (b.dataset.v === PARC) { $('pcC').classList.add('hidden'); return; } pcTo = b.dataset.v; $('pcCt').textContent = `Passer au parcours « ${PARC_LONG[pcTo]} » ? Ta progression est conservée.`; $('pcC').classList.remove('hidden'); });
+  $('pcNo').onclick = () => $('pcC').classList.add('hidden');
+  $('pcYes').onclick = async () => { if (!pcTo) return; $('pcYes').disabled = true; await parcSet(pcTo); toast('Parcours : ' + PARC_LAB[pcTo]); vSettings(); window.scrollTo(0, 0); };
+  $('rdT').querySelectorAll('button').forEach(b => b.addEventListener('click', () => prefSet('th', b.dataset.v)));
+  $('rdP').querySelectorAll('button').forEach(b => b.onclick = async () => { $('rdP').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); await fontSet(b.dataset.v); });
+  const fz = $('fsOn'); if (fz) fz.onchange = () => fsToggle(fz.checked);
+  $('rdF').querySelectorAll('button').forEach(b => b.addEventListener('click', () => prefSet('fs', +b.dataset.v)));
+  const poSave = () => { prefSet('pomo', { w: +$('poW').value, s: +$('poS').value, l: +$('poL').value, n: +$('poN').value, snd: $('poSnd').checked }); };
+  ['poW', 'poS', 'poL', 'poN'].forEach(id => $(id).onchange = () => { poSave(); toast('Durées enregistrées, appliquées dès la prochaine séance'); });
+  $('poSnd').onchange = () => { poSave(); if ($('poSnd').checked) { poUnlock(); poSignal('work', prefs().pomo, true); } };
+  $('poOn').onchange = e => { if (e.target.checked) poStart(); else { poStop(); toast('Minuteur arrêté'); } };
+  $('poC').onclick = e => { const x = e.target.closest('[data-a]'); if (x) poAct(x.dataset.a); };
+  poCtl();
+  const gSave = () => { prefSet('garde', { n: +$('gN').value, min: +$('gM').value }); toast('Mode garde : ' + gardeTxt()); };
+  $('gN').onchange = gSave; $('gM').onchange = gSave;
+  $('gGo').onclick = () => startGarde('all');
 }
 /* ───────── Signalements (administratrice) ───────── */
 let rpF = 'todo';
@@ -1729,5 +1846,5 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || ['localho
   }
   if (!DEMO && !user && !navigator.onLine && last) user = last;
   if (!DEMO && user && user !== last) local.set('qrocrine_last_user', { id: user.id, email: user.email, user_metadata: user.user_metadata || {} });
-  await loadProgress(); route(); offUI();
+  await loadProgress(); prefRead(); route(); offUI();
 })();
