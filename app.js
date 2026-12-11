@@ -4,9 +4,7 @@ const DATA = window.QROCRINE_DATA || { cartes: [], dossiers: [] };
 const ALL_CARDS = DATA.cartes, ALL_CASES = DATA.dossiers, ALL_QCM = DATA.qcm || [], QCAS = DATA.qcmCas || [];
 let CARDS = ALL_CARDS, CASES = ALL_CASES, QCMS = ALL_QCM;
 const QIDS = new Set(ALL_QCM.map(q => q.id));
-// TEMPORAIRE (vérification) : ?qt=1 = essai local, sans serveur ni compte réel
-const QT = (() => { try { if (/[?&]qt=1/.test(location.search)) sessionStorage.setItem('qrocrine_qt', '1'); return sessionStorage.getItem('qrocrine_qt') === '1'; } catch (e) { return false; } })();
-const DEMO = QT || !CFG.SUPABASE_URL || !CFG.SUPABASE_ANON_KEY;
+const DEMO = !CFG.SUPABASE_URL || !CFG.SUPABASE_ANON_KEY;
 /* Notification e-mail des signalements (facultatif) : adresse d'un service de formulaire, par ex. https://formsubmit.co/ajax/<alias>.
    Laisser vide pour n'enregistrer les signalements que dans la base. Peut aussi être défini dans config.js (REPORT_EMAIL_ENDPOINT). */
 const REPORT_EMAIL_ENDPOINT = CFG.REPORT_EMAIL_ENDPOINT || '';
@@ -356,7 +354,6 @@ function route() {
   if (user && (!r || r === 'connexion' || r === 'inscription')) return go('accueil');
   applyScope();
   if (user && !PARC && AUTH_ROUTES.includes(r)) { toTop(); return vParcours(); }
-  if (QT && user && r === 'apercu-parcours') { toTop(); return vParcours(); } // TEMPORAIRE (vérification)
   toTop();
   ({ '': vLanding, connexion: vLogin, inscription: vSignup, 'mot-de-passe': vForgot, 'nouveau-mdp': vNewPass,
      accueil: vHome, cartes: vCards, dossiers: vCases, dossier: () => vCase(arg), profil: vProfile, examen: vExam, stats: vStats, outils: vTools, qcm: vQcm, signalements: vReports, parametres: vSettings }[r] || vLanding)();
