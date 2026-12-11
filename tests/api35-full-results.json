@@ -1,0 +1,240 @@
+[
+ {
+  "api": 35,
+  "mode": "full",
+  "test": "lancement",
+  "ok": true,
+  "detail": "mCurrentFocus=Window{baea90a u0 io.github.qrocrine/io.github.qrocrine.MainActivity}"
+ },
+ {
+  "api": 35,
+  "mode": "full",
+  "test": "page_chargee",
+  "ok": true,
+  "detail": "https://qrocrine.github.io/"
+ },
+ {
+  "api": 35,
+  "mode": "full",
+  "test": "pont_appli",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "api": 35,
+  "mode": "full",
+  "test": "user_agent",
+  "ok": true,
+  "detail": "Mozilla/5.0 (Linux; Android 15; sdk_gphone64_x86_64 Build/AE3A.240806.043; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/124.0.6367.219 Mobile Safari/537.36 QROCrineAndroid/1.0"
+ },
+ {
+  "api": 35,
+  "mode": "full",
+  "test": "service_worker_hors_connexion",
+  "ok": true,
+  "detail": "actif"
+ },
+ {
+  "api": 35,
+  "mode": "full",
+  "test": "barre_etat_claire",
+  "ok": true,
+  "detail": "#fff8ee"
+ },
+ {
+  "api": 35,
+  "mode": "full",
+  "test": "saisie_clavier",
+  "ok": true,
+  "detail": "test.appli.android@example.org"
+ },
+ {
+  "api": 35,
+  "mode": "full",
+  "test": "connexion_supabase_repond",
+  "ok": true,
+  "detail": "E-mail ou mot de passe incorrect."
+ },
+ {
+  "api": 35,
+  "mode": "full",
+  "test": "toujours_dans_appli",
+  "ok": true,
+  "detail": "mCurrentFocus=Window{baea90a u0 io.github.qrocrine/io.github.qrocrine.MainActivity}"
+ },
+ {
+  "api": 35,
+  "mode": "full",
+  "test": "retour_page_precedente",
+  "ok": true,
+  "detail": "#/connexion"
+ },
+ {
+  "api": 35,
+  "mode": "full",
+  "test": "retour_accueil_public",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "api": 35,
+  "mode": "full",
+  "test": "premier_retour_ne_quitte_pas",
+  "ok": true,
+  "detail": "mCurrentFocus=Window{baea90a u0 io.github.qrocrine/io.github.qrocrine.MainActivity}"
+ },
+ {
+  "api": 35,
+  "mode": "full",
+  "test": "second_retour_range_appli",
+  "ok": true,
+  "detail": "mCurrentFocus=Window{64bec8d u0 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity}"
+ },
+ {
+  "api": 35,
+  "mode": "full",
+  "test": "reprise_sans_rechargement",
+  "ok": true,
+  "detail": "42"
+ },
+ {
+  "api": 35,
+  "mode": "full",
+  "test": "lien_ouvre_page",
+  "ok": true,
+  "detail": "#/mot-de-passe"
+ },
+ {
+  "api": 35,
+  "mode": "full",
+  "test": "lien_mot_de_passe_expire_gere",
+  "ok": true,
+  "detail": "Ce lien a expiré ou a déjà servi. Demande un nouveau lien ci-dessous."
+ },
+ {
+  "api": 35,
+  "mode": "full",
+  "test": "fiche_pdf_ouverte",
+  "ok": true,
+  "detail": "mCurrentFocus=Window{c7781e1 u0 io.github.qrocrine/io.github.qrocrine.DocViewerActivity}"
+ },
+ {
+  "api": 35,
+  "mode": "full",
+  "test": "retour_depuis_fiche",
+  "ok": true,
+  "detail": "mCurrentFocus=Window{baea90a u0 io.github.qrocrine/io.github.qrocrine.MainActivity}"
+ },
+ {
+  "api": 35,
+  "mode": "full",
+  "test": "figure_ouverte",
+  "ok": true,
+  "detail": "mCurrentFocus=Window{f94504b u0 io.github.qrocrine/io.github.qrocrine.DocViewerActivity}"
+ },
+ {
+  "api": 35,
+  "mode": "full",
+  "test": "barre_suit_theme_dark",
+  "ok": true,
+  "detail": "#141019"
+ },
+ {
+  "api": 35,
+  "mode": "full",
+  "test": "barre_suit_theme_sepia",
+  "ok": true,
+  "detail": "#f3e9d2"
+ },
+ {
+  "api": 35,
+  "mode": "full",
+  "test": "mode_sombre_telephone",
+  "ok": true,
+  "detail": "True #141019"
+ },
+ {
+  "api": 35,
+  "mode": "full",
+  "test": "rotation_sans_rechargement",
+  "ok": true,
+  "detail": "[640, 272]"
+ },
+ {
+  "api": 35,
+  "mode": "full",
+  "test": "lien_exterieur_hors_appli",
+  "ok": true,
+  "detail": "mCurrentFocus=Window{97290b9 u0 com.android.chrome/org.chromium.chrome.browser.firstrun.FirstRunActivity}"
+ },
+ {
+  "api": 35,
+  "mode": "full",
+  "test": "hors_connexion_accueil",
+  "ok": true,
+  "detail": "#/accueil online=True"
+ },
+ {
+  "api": 35,
+  "mode": "full",
+  "test": "qcm_coche_et_valide",
+  "ok": true,
+  "detail": "cochées=1 correction=Faux — 1/2 bonnes réponses"
+ },
+ {
+  "api": 35,
+  "mode": "full",
+  "test": "fiche_hors_connexion",
+  "ok": true,
+  "detail": "mCurrentFocus=Window{5d121b u0 io.github.qrocrine/io.github.qrocrine.DocViewerActivity}"
+ },
+ {
+  "api": 35,
+  "mode": "full",
+  "test": "fiche_jamais_ouverte_dispo_hors_connexion",
+  "ok": true,
+  "detail": "mCurrentFocus=Window{7ffd1db u0 io.github.qrocrine/io.github.qrocrine.DocViewerActivity}"
+ },
+ {
+  "api": 35,
+  "mode": "full",
+  "test": "relance_mode_avion_accueil",
+  "ok": true,
+  "detail": "#/accueil"
+ },
+ {
+  "api": 35,
+  "mode": "full",
+  "test": "relance_mode_avion_qcm",
+  "ok": true,
+  "detail": "5"
+ },
+ {
+  "api": 35,
+  "mode": "full",
+  "test": "relance_mode_avion_cartes",
+  "ok": true,
+  "detail": "#/cartes"
+ },
+ {
+  "api": 35,
+  "mode": "full",
+  "test": "relance_mode_avion_sans_ecran_erreur",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "api": 35,
+  "mode": "full",
+  "test": "ecran_pas_de_connexion",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "api": 35,
+  "mode": "full",
+  "test": "reprise_automatique",
+  "ok": true,
+  "detail": ""
+ }
+]

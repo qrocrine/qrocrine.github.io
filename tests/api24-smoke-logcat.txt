@@ -1,0 +1,38 @@
+12-11 13:31:22.811  1615  1641 I PackageManager.DexOptimizer: Running dexopt (dex2oat) on: /data/app/vmdl1775335048.tmp/base.apk pkg=io.github.qrocrine isa=x86 vmSafeMode=false debuggable=true target-filter=interpret-only oatDir = /data/app/vmdl1775335048.tmp/oat sharedLibraries=null
+12-11 13:31:25.889  1615  1641 V BackupManagerService: restoreAtInstall pkg=io.github.qrocrine token=1 restoreSet=0
+12-11 13:31:26.256  3358  3358 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-11 13:31:26.257  3358  3358 D AndroidRuntime: CheckJNI is OFF
+12-11 13:31:26.301  3358  3358 D AndroidRuntime: Calling main entry com.android.commands.am.Am
+12-11 13:31:26.302  1615  1932 I ActivityManager: START u0 {flg=0x10000000 cmp=io.github.qrocrine/.MainActivity} from uid 2000 on display 0
+12-11 13:31:26.306  3378  3378 I chatty  : uid=10080(io.github.qrocrine) expire 111 lines
+12-11 13:31:26.314  1615  2190 I ActivityManager: Start proc 3378:io.github.qrocrine/u0a80 for activity io.github.qrocrine/.MainActivity
+12-11 13:31:26.385  3378  3397 I chatty  : uid=10080(io.github.qrocrine) expire 4 lines
+12-11 13:31:26.502  3378  3408 I chatty  : uid=10080(io.github.qrocrine) AudioThread expire 1 line
+12-11 13:31:26.503  3378  3423 I chatty  : uid=10080(io.github.qrocrine) Chrome_InProcGp expire 17 lines
+12-11 13:31:26.532  3378  3405 I chatty  : uid=10080(io.github.qrocrine) TaskSchedulerFo expire 2 lines
+12-11 13:31:26.573  3378  3432 I chatty  : uid=10080(io.github.qrocrine) RenderThread expire 106 lines
+12-11 13:31:27.068  1615  1636 I ActivityManager: Displayed io.github.qrocrine/.MainActivity: +764ms
+12-11 13:31:27.069  3358  3358 D AndroidRuntime: Shutting down VM
+12-11 13:31:27.072  3378  3394 I chatty  : uid=10080(io.github.qrocrine) AsyncTask #1 expire 1 line
+12-11 13:31:27.090  1615  1636 I WindowManager: Destroying surface Surface(name=Starting io.github.qrocrine) called by com.android.server.wm.WindowStateAnimator.destroySurface:2016 com.android.server.wm.WindowStateAnimator.destroySurfaceLocked:882 com.android.server.wm.WindowState.destroyOrSaveSurface:2100 com.android.server.wm.AppWindowToken.destroySurfaces:363 com.android.server.wm.WindowStateAnimator.finishExit:565 com.android.server.wm.WindowStateAnimator.stepAnimationLocked:491 com.android.server.wm.WindowAnimator.updateWindowsLocked:303 com.android.server.wm.WindowAnimator.animateLocked:704 
+12-11 13:31:28.206  2244  3589 I UpdateIcingCorporaServi: Updating corpora: APPS=io.github.qrocrine, CONTACTS=MAYBE
+12-11 13:31:28.930  3378  3432 I chatty  : uid=10080(io.github.qrocrine) RenderThread expire 8 lines
+12-11 13:31:31.990  3378  4027 D ProfileInstaller: Installing profile for io.github.qrocrine
+12-11 13:31:48.626  4209  4209 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-11 13:31:48.627  4209  4209 D AndroidRuntime: CheckJNI is OFF
+12-11 13:31:48.792  4209  4209 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-11 13:31:49.878  4209  4209 D AndroidRuntime: Shutting down VM
+12-11 13:31:50.109  4241  4241 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-11 13:31:50.110  4241  4241 D AndroidRuntime: CheckJNI is OFF
+12-11 13:31:50.143  4241  4241 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-11 13:31:50.198  4241  4241 D AndroidRuntime: Shutting down VM
+12-11 13:31:50.244  1615  1636 I WindowManager: Destroying surface Surface(name=io.github.qrocrine/io.github.qrocrine.MainActivity) called by com.android.server.wm.WindowStateAnimator.destroySurface:2016 com.android.server.wm.WindowStateAnimator.destroySurfaceLocked:882 com.android.server.wm.WindowState.destroyOrSaveSurface:2100 com.android.server.wm.AppWindowToken.destroySurfaces:363 com.android.server.wm.WindowStateAnimator.finishExit:565 com.android.server.wm.WindowStateAnimator.stepAnimationLocked:491 com.android.server.wm.WindowAnimator.updateWindowsLocked:303 com.android.server.wm.WindowAnimator.animateLocked:704 
+12-11 13:31:50.977  4252  4252 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-11 13:31:50.978  4252  4252 D AndroidRuntime: CheckJNI is OFF
+12-11 13:31:51.008  4252  4252 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-11 13:31:51.068  4252  4252 D AndroidRuntime: Shutting down VM
+12-11 13:31:51.769  4264  4264 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-11 13:31:51.770  4264  4264 D AndroidRuntime: CheckJNI is OFF
+12-11 13:31:51.795  4264  4264 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-11 13:31:51.857  1615  1932 I ActivityManager: moveTaskToBack: TaskRecord{9796f9c #5 A=io.github.qrocrine U=0 StackId=1 sz=1}
+12-11 13:31:51.870  4264  4264 D AndroidRuntime: Shutting down VM

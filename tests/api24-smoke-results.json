@@ -1,0 +1,37 @@
+[
+ {
+  "api": 24,
+  "mode": "smoke",
+  "test": "lancement_sans_plantage",
+  "ok": true,
+  "detail": "mCurrentFocus=Window{23eab9e u0 io.github.qrocrine/io.github.qrocrine.MainActivity}"
+ },
+ {
+  "api": 24,
+  "mode": "smoke",
+  "test": "avertissement_webview",
+  "ok": true,
+  "detail": "dialogue affiché"
+ },
+ {
+  "api": 24,
+  "mode": "smoke",
+  "test": "webview_ancienne_avertit",
+  "ok": true,
+  "detail": "WebView 53.0.2785.124"
+ },
+ {
+  "api": 24,
+  "mode": "smoke",
+  "test": "retour_quitte_proprement",
+  "ok": true,
+  "detail": "mCurrentFocus=Window{51cdea1 u0 com.android.launcher3/com.android.launcher3.Launcher}"
+ },
+ {
+  "api": 24,
+  "mode": "smoke",
+  "test": "aucun_plantage",
+  "ok": true,
+  "detail": ""
+ }
+]

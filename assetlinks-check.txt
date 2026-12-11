@@ -1,0 +1,60 @@
+== https://qrocrine.github.io/.well-known/assetlinks.json
+HTTP/2 200 
+server: GitHub.com
+content-type: application/json; charset=utf-8
+last-modified: Fri, 11 Dec 2026 13:15:37 GMT
+access-control-allow-origin: *
+strict-transport-security: max-age=31556952
+etag: "6b1bf779-146"
+expires: Fri, 11 Dec 2026 13:39:56 GMT
+cache-control: max-age=600
+x-proxy-cache: MISS
+x-github-request-id: EE18:1D3E34:BB05C:D9877:6B1BFAD4
+x-github-edge-region: westus3
+accept-ranges: bytes
+age: 0
+date: Fri, 11 Dec 2026 13:29:57 GMT
+via: 1.1 varnish
+x-served-by: cache-pao-kpao1770059-PAO
+x-cache: MISS
+x-cache-hits: 0
+x-timer: S1796995797.909037,VS0,VE95
+vary: Accept-Encoding
+x-fastly-request-id: 9d854e2430d2f4937042d0983673378d1eb8ada0
+content-length: 326
+
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "io.github.qrocrine",
+      "sha256_cert_fingerprints": [
+        "33:51:B5:4A:BD:E5:6F:B9:09:C9:29:96:68:66:85:10:81:C9:C0:64:FC:97:89:72:6F:15:FA:60:A5:BC:24:14"
+      ]
+    }
+  }
+]
+
+== Google Digital Asset Links
+{
+  "statements": [
+    {
+      "source": {
+        "web": {
+          "site": "https://qrocrine.github.io."
+        }
+      },
+      "relation": "delegate_permission/common.handle_all_urls",
+      "target": {
+        "androidApp": {
+          "packageName": "io.github.qrocrine",
+          "certificate": {
+            "sha256Fingerprint": "33:51:B5:4A:BD:E5:6F:B9:09:C9:29:96:68:66:85:10:81:C9:C0:64:FC:97:89:72:6F:15:FA:60:A5:BC:24:14"
+          }
+        }
+      }
+    }
+  ],
+  "maxAge": "2060.406768721s"
+}

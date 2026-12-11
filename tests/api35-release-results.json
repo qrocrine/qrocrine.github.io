@@ -1,0 +1,44 @@
+[
+ {
+  "api": 35,
+  "mode": "release",
+  "test": "installation_apk_signe",
+  "ok": true,
+  "detail": "Performing Streamed Install\nSuccess"
+ },
+ {
+  "api": 35,
+  "mode": "release",
+  "test": "lancement",
+  "ok": true,
+  "detail": "mCurrentFocus=Window{f2f36bd u0 io.github.qrocrine/io.github.qrocrine.MainActivity}"
+ },
+ {
+  "api": 35,
+  "mode": "release",
+  "test": "contenu_visible",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "api": 35,
+  "mode": "release",
+  "test": "liens_site_verifies",
+  "ok": true,
+  "detail": "io.github.qrocrine:\n    ID: b0d47fce-110c-4dc8-ab1e-4f6b0ceacccc\n    Signatures: [33:51:B5:4A:BD:E5:6F:B9:09:C9:29:96:68:66:85:10:81:C9:C0:64:FC:97:89:72:6F:15:FA:60:A5:BC:24:14]\n    Domain verification state:\n      qrocrine.github.io: verified"
+ },
+ {
+  "api": 35,
+  "mode": "release",
+  "test": "lien_site_ouvre_appli",
+  "ok": true,
+  "detail": "mCurrentFocus=Window{f2f36bd u0 io.github.qrocrine/io.github.qrocrine.MainActivity}"
+ },
+ {
+  "api": 35,
+  "mode": "release",
+  "test": "aucun_plantage",
+  "ok": true,
+  "detail": ""
+ }
+]
