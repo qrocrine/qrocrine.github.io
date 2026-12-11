@@ -309,17 +309,17 @@ function scopeReset() {
   if (E && E.items && E.items.some(it => !exColl(it).some(x => x.id === it.id))) local.set(uk('qrocrine_exam'), null);
 }
 function vParcours(change) {
-  $('nav').classList.add('hidden'); $('tabbar').classList.add('hidden');
+  $('nav').classList.add('hidden'); $('tabbar').classList.add('hidden'); $('gear').classList.add('hidden');
   app.innerHTML = `<div class="parc"><img src="logo.svg" alt="" width="64" height="64"><h1>${change ? 'Changer de parcours' : 'Bienvenue sur QROCrine'}</h1>
    <p class="muted">Que prépares-tu ? Le site n'affichera que les QROC, les QCM et les dossiers de ce programme.</p>
-   <div class="pc-o" role="list">${['e1', 'd1', 'dems'].map(v => `<button type="button" role="listitem" class="card pc-b${PARC === v ? ' on' : ''}" data-v="${v}" style="--c:${PARC_C[v]}"><b>${PARC_LAB[v]}</b><span>${PARC_DESC[v]}</span></button>`).join('')}</div>
-   <p class="pc-n">Tu pourras changer de parcours à tout moment dans ton profil, sans perdre ta progression.</p></div>`;
+   <div class="pc-o">${['e1', 'd1', 'dems'].map(v => `<button type="button" class="card pc-b${PARC === v ? ' on' : ''}" data-v="${v}" style="--c:${PARC_C[v]}"><b>${PARC_LAB[v]}</b><span>${PARC_DESC[v]}</span></button>`).join('')}</div>
+   <p class="pc-n">Tu pourras changer de parcours à tout moment dans les Paramètres, sans perdre ta progression.</p></div>`;
   app.querySelectorAll('.pc-b').forEach(b => b.onclick = async () => {
     app.querySelectorAll('.pc-b').forEach(x => x.disabled = true); b.classList.add('on');
     await parcSet(b.dataset.v); toast('Parcours : ' + PARC_LAB[b.dataset.v]); go('accueil');
   });
 }
-const parcBadge = () => PARC ? `<a class="pbadge" href="#/profil" title="Mon parcours — modifiable dans le profil">${PARC_LAB[PARC]}</a>` : '';
+const parcBadge = () => PARC ? `<a class="pbadge" href="#/parametres" title="Mon parcours, modifiable dans les Paramètres">${PARC_LAB[PARC]}</a>` : '';
 const displayName = () => user ? ((user.user_metadata && user.user_metadata.full_name) || user.name || (user.email || '').split('@')[0]) : '';
 
 /* ───────── Routage ───────── */
@@ -463,7 +463,7 @@ function vHome() {
   const goalCard = `<div class="card tile today"><h3>Objectif du jour</h3><div class="gwrap"><div class="rgw">${ring}</div><div>
     <div>${dn >= g ? '<b>Objectif atteint.</b> Tout ce qui suit consolide.' : `<b>${g - dn}</b> question${g - dn > 1 ? 's' : ''} pour atteindre ton objectif.`}</div>
     <div class="muted" style="font-size:calc(14px*var(--fz,1));margin-top:4px">${sk >= 2 ? `${sk} jours de révision d'affilée` : sk === 1 ? 'Révision faite aujourd\'hui' : 'Une série courte suffit pour lancer la journée.'}</div>
-    <a class="muted lnk" href="#/profil">Modifier l'objectif</a></div></div></div>`;
+    <a class="muted lnk" href="#/parametres">Modifier l'objectif</a></div></div></div>`;
   const sugg = [];
   const E0 = local.get(exKey(), null);
   if (E0 && E0.phase !== 'done') sugg.push(`<div class="sg"><div><b>Examen blanc ${E0.phase === 'run' ? 'en cours' : 'à corriger'}</b><div class="muted">${esc(E0.lab)}</div></div><a class="btn pri" href="#/examen">${E0.phase === 'run' ? 'Reprendre' : 'Corriger'}</a></div>`);
@@ -991,7 +991,7 @@ function caseList() {
 function vCase(id) {
   const i = CASES.findIndex(c => c.id === id);
   if (i < 0) { if (!ALL_CASES.some(c => c.id === id)) return go('dossiers');
-    app.innerHTML = `<div class="card tile" style="max-width:620px;margin:20px auto"><h2 style="margin:0">Dossier hors de ton parcours</h2><p class="muted" style="margin:0">Ce dossier ne fait pas partie du programme de ton parcours actuel (${esc(PARC_LONG[PARC] || '')}). Tu peux changer de parcours dans ton profil, ta progression est conservée.</p><div class="cta" style="justify-content:flex-start"><a class="btn pri" href="#/profil">Changer de parcours</a><a class="btn" href="#/dossiers">Voir mes dossiers</a></div></div>`; return; }
+    app.innerHTML = `<div class="card tile" style="max-width:620px;margin:20px auto"><h2 style="margin:0">Dossier hors de ton parcours</h2><p class="muted" style="margin:0">Ce dossier ne fait pas partie du programme de ton parcours actuel (${esc(PARC_LONG[PARC] || '')}). Tu peux changer de parcours dans les Paramètres, ta progression est conservée.</p><div class="cta" style="justify-content:flex-start"><a class="btn pri" href="#/parametres">Changer de parcours</a><a class="btn" href="#/dossiers">Voir mes dossiers</a></div></div>`; return; }
   const c = CASES[i], col = MODS[c.m][1]; local.set(uk('qrocrine_last_case'), c.id);
   let h = `<div style="--c:${col}"><a class="back" href="#/dossiers">← Tous les dossiers</a>
    <div class="card vig"><div class="muted" style="font-size:calc(14px*var(--fz,1))">Dossier ${i + 1} · ${MODS[c.m][0]} · ${esc(c.th)}</div><h2>${esc(c.title)}</h2>${fmt(c.v)}</div>
@@ -1657,7 +1657,7 @@ function vSettings() {
    <div class="sect">Affichage</div><div class="card tile">
     <label style="margin:0">Thème</label><div class="seg" id="rdT">${[['light', 'Clair'], ['sepia', 'Sépia'], ['dark', 'Sombre'], ['auto', 'Automatique']].map(([v, l]) => `<button type="button" data-v="${v}" class="${RD.th === v ? 'on' : ''}">${l}</button>`).join('')}</div>
     <div class="muted sm">Sépia : fond crème et texte brun, plus doux pour les yeux sur de longues séances. Automatique suit le réglage clair ou sombre de ton téléphone ou de ton ordinateur.</div>
-    <label style="margin:8px 0 0">Police</label><div class="seg" id="rdP">${[['std', 'Standard', ''], ['atk', 'Très lisible', 'Atkinson Hyperlegible'], ['serif', 'Lecture', 'Literata']].map(([v, l, f]) => `<button type="button" data-v="${v}" class="${RD.ff === v ? 'on' : ''}"${f ? ` style="font-family:'${f}'" title="${f}"` : ''}>${l}</button>`).join('')}</div>
+    <label style="margin:8px 0 0">Police</label><div class="seg" id="rdP">${[['std', 'Standard', ''], ['atk', 'Très lisible', 'Atkinson Hyperlegible'], ['serif', 'Lecture', 'Literata']].map(([v, l, f]) => `<button type="button" data-v="${v}" class="${RD.ff === v ? 'on' : ''}"${f ? ` title="${f}"` : ''}>${l}</button>`).join('')}</div>
     <div class="muted sm">Très lisible : lettres bien distinctes, pensée pour les lecteurs fatigués ou malvoyants. Lecture : police à empattements, comme un livre.</div>
     <label style="margin:8px 0 0">Taille du texte</label><div class="seg" id="rdF">${[['1', 'Normal'], ['1.12', 'Grand'], ['1.25', 'Très grand']].map(([v, l]) => `<button type="button" data-v="${v}" class="${String(RD.fs) === v ? 'on' : ''}">${l}</button>`).join('')}</div>
     <label style="margin:8px 0 0">Plein écran</label>
