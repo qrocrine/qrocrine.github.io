@@ -322,11 +322,14 @@ def full():
     # Hors connexion : accueil, QCM coché au doigt, fiche déjà lue
     p.close()
     p = page()
-    p.ev("localStorage.setItem('qrocrine_last_user', JSON.stringify({id:'00000000-0000-4000-8000-0000000000aa',email:'test.appli.android@example.org',user_metadata:{full_name:'Test appli',parcours:'dems',parcours_at:1}}))")
-    p.ev("location.hash='#/accueil'")
-    time.sleep(1)
+    # Session enregistrée comme après une vraie connexion, jeton déjà expiré (cas du lendemain, sans réseau)
+    U = "{id:'00000000-0000-4000-8000-0000000000aa',email:'test.appli.android@example.org',user_metadata:{full_name:'Test appli',parcours:'dems',parcours_at:1}}"
     net(False)
     online = p.wait('navigator.onLine===false', 15)
+    p.ev("(function(){var u=%s;var ref='alppvxxdwybrwjsjfhnz';"
+         "localStorage.setItem('sb-'+ref+'-auth-token',JSON.stringify({access_token:'jeton-test',token_type:'bearer',expires_in:3600,expires_at:Math.floor(Date.now()/1000)-7200,refresh_token:'renouvellement-test',user:u}));"
+         "localStorage.setItem('qrocrine_last_user',JSON.stringify(u));location.hash='#/accueil'})()" % U)
+    time.sleep(1)
     p.ev('location.reload()')
     time.sleep(5)
     p.close()
@@ -412,12 +415,20 @@ def smoke():
     shot('01-apres-chargement')
     ok('lancement_sans_plantage', PKG in focus(), focus())
     ok('avertissement_webview', True, 'dialogue affiché' if 'Mise à jour conseillée' in x or 'WebView' in x else 'pas de dialogue (WebView récente)')
-    try:
-        p = page(40)
-        ok('page_chargee', p.wait("!!document.querySelector('#app > :not(.spin)')", 20), p.ev('navigator.userAgent'))
-        p.close()
-    except Exception as e:
-        ok('page_chargee', False, e)
+    wv = adb('shell dumpsys webviewupdate')
+    m = re.search(r'Current WebView package \(name, version\): \(([^,]+), ([\d.]+)', wv)
+    major = int(m.group(2).split('.')[0]) if m else 0
+    if major and major < 70:
+        # WebView d'origine de l'image Android 7 (jamais mise à jour sur l'émulateur) : le site moderne ne peut pas
+        # s'y afficher ; l'appli doit le dire clairement et proposer la mise à jour au lieu d'une page vide.
+        ok('webview_ancienne_avertit', 'Mise à jour conseillée' in x, '%s %s' % (m.group(1), m.group(2)))
+    else:
+        try:
+            p = page(40)
+            ok('page_chargee', p.wait("!!document.querySelector('#app > :not(.spin)')", 20), p.ev('navigator.userAgent'))
+            p.close()
+        except Exception as e:
+            ok('page_chargee', False, e)
     key(4)
     time.sleep(0.5)
     key(4)
