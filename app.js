@@ -356,6 +356,7 @@ function route() {
   if (user && (!r || r === 'connexion' || r === 'inscription')) return go('accueil');
   applyScope();
   if (user && !PARC && AUTH_ROUTES.includes(r)) { toTop(); return vParcours(); }
+  if (QT && user && r === 'apercu-parcours') { toTop(); return vParcours(); } // TEMPORAIRE (vérification)
   toTop();
   ({ '': vLanding, connexion: vLogin, inscription: vSignup, 'mot-de-passe': vForgot, 'nouveau-mdp': vNewPass,
      accueil: vHome, cartes: vCards, dossiers: vCases, dossier: () => vCase(arg), profil: vProfile, examen: vExam, stats: vStats, outils: vTools, qcm: vQcm, signalements: vReports, parametres: vSettings }[r] || vLanding)();
