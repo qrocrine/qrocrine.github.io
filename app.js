@@ -1386,8 +1386,8 @@ function bodyMap(op, sel) {
   </svg>`;
 }
 function pRevise(C) {
-  if (C.cards.length) { local.set('qrocrine_cards_state', Object.assign(local.get('qrocrine_cards_state', {}), { spe: C.m, year: String(C.y), cours: [C.k], star: 'all', status: 'all', pos: 0, retry: null })); return go('cartes'); }
-  local.set('qrocrine_qcm_state', Object.assign(local.get('qrocrine_qcm_state', {}), { spe: C.m, year: String(C.y), cours: [C.k], star: 'all', status: 'all', kind: 'all', pos: 0, retry: null })); go('qcm');
+  if (C.cards.length) { local.set('qrocrine_cards_state', Object.assign(local.get('qrocrine_cards_state', {}), { spe: C.m, year: String(C.y), cours: [C.k], star: 'all', status: 'all', pos: 0, retry: null, rlab: null, ser: null })); return go('cartes'); }
+  local.set('qrocrine_qcm_state', Object.assign(local.get('qrocrine_qcm_state', {}), { spe: C.m, year: String(C.y), cours: [C.k], star: 'all', status: 'all', kind: 'all', pos: 0, retry: null, rlab: null, ser: null })); go('qcm');
 }
 let pSel = null;
 function vPass() {
