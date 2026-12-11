@@ -25,6 +25,9 @@ const qhtml = t => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\n/g, 
 const $ = id => document.getElementById(id);
 const app = $('app');
 const esc = s => String(s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+// Fiches de révision liées à une question : bouton sous la réponse, ouvre le PDF dans un nouvel onglet
+const FICHES = DATA.fiches || {};
+const fiBtn = o => { const l = (o && o.fi || []).filter(f => FICHES[f]); return l.length ? `<div class="fiches">${l.map(f => `<a class="fiche" href="${esc(FICHES[f].f)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Ouvrir la fiche pour réviser le thème"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg><span>Fiche · ${esc(FICHES[f].t)}</span></a>`).join('')}</div>` : ''; };
 const inl = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/==(.+?)==/g, '<mark>$1</mark>');
 const norm = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 function fmt(t) {
@@ -522,7 +525,7 @@ function qdjCard() {
   const st = local.get(uk('qrocrine_qdj'), {}), j = st.d === algDate() && (!st.id || st.id === c.id) ? st.v : null, m = MODS[c.m];
   return `<div class="card tile qdj" id="qdj" style="--c:${m[1]};margin-top:14px"><div class="qdj-h"><h3>Question du jour</h3><span class="muted">${STARS(c.s)} · ${m[0]} · ${esc(c.cn)}</span></div>
    <div class="qtext">${qhtml(c.q)}</div>
-   <div class="qdj-a" hidden><div class="ans">${fmt(c.a)}</div>${c.src ? `<div class="src">${esc(c.src)}</div>` : ''}
+   <div class="qdj-a" hidden><div class="ans">${fmt(c.a)}</div>${c.src ? `<div class="src">${esc(c.src)}</div>` : ''}${fiBtn(c)}
     <div class="judge"><button class="j-ok${j === 'ok' ? ' on' : ''}" id="qdjOk">✓ Je savais</button><button class="j-ko${j === 'ko' ? ' on' : ''}" id="qdjKo">✗ À revoir</button></div></div>
    <div class="cta" style="justify-content:flex-start"><button class="btn pri" type="button" id="qdjShow">Voir la réponse</button><a class="btn" href="#/cartes" id="qdjCours">Ouvrir ce cours</a>${j ? `<span class="muted qdj-d">${j === 'ok' ? 'Répondue : sue' : 'Répondue : à revoir'}</span>` : ''}</div></div>`;
 }
@@ -636,7 +639,7 @@ function render() {
    <div class="qtop"><span class="stars" title="Priorité">${STARS(c.s)}</span><span class="spe">${m[0]} · ${YR(c.y)}</span><span class="theme">${esc(c.cn)}</span>${c.tag ? `<span class="tag">${esc(c.tag)}</span>` : ''}${s ? `<span class="st ${s}">${s === 'ok' ? 'Sue' : 'À revoir'}</span>` : ''}</div>
    <div class="qtext" id="qtext">${qhtml(c.q)}</div>
    ${cs.write ? `<textarea id="draft" placeholder="Écris ta réponse avant de retourner la carte…">${esc(draft)}</textarea>` : ''}
-   ${open ? `<div class="ans">${fmt(c.a)}</div><div class="src">${esc(c.src)}</div>
+   ${open ? `<div class="ans">${fmt(c.a)}</div><div class="src">${esc(c.src)}</div>${fiBtn(c)}
      <div class="judge"><button class="j-ok" id="jOk">✓ Je savais</button><button class="j-ko" id="jKo">✗ À revoir</button></div>${cmBox(c.id)}`
       : `<div class="reveal"><button class="btn pri big" id="flip">Voir la réponse</button></div>`}${itw(c.id)}</div>`;
   if (!open) $('flip').onclick = flip; $('qtext').onclick = flip;
@@ -793,12 +796,12 @@ function mRender() {
       return `<button type="button" class="mo ${cl}" data-i="${i}" aria-pressed="${on}"${mval ? ' disabled' : ''}><span class="ml">${LET[i]}</span><span class="mt">${inl(o)}</span>${mk ? `<span class="mk">${mk}</span>` : ''}</button>`; }).join('')}</div>
      ${mval ? `<div class="mverd ${ex ? 'ok' : 'ko'}">${ex ? `<span class="mtick" aria-hidden="true">✓</span> Juste${mstreak >= 3 ? `<span class="mstreak">${mstreak} d'affilée</span>` : ''}` : `Faux — ${good}/${c.c.length} bonne${c.c.length > 1 ? 's' : ''} réponse${c.c.length > 1 ? 's' : ''}${extra ? ` · ${extra} en trop` : ''}`}</div>
        <div class="muted sm">Réponse${c.c.length > 1 ? 's' : ''} juste${c.c.length > 1 ? 's' : ''} : <b style="color:var(--ink)">${c.c.map(i => LET[i]).join(', ')}</b></div>
-       ${c.e ? `<div class="ans">${fmt(c.e)}</div>` : ''}${c.src ? `<div class="src">${esc(c.src)}</div>` : ''}
+       ${c.e ? `<div class="ans">${fmt(c.e)}</div>` : ''}${c.src ? `<div class="src">${esc(c.src)}</div>` : ''}${fiBtn(c)}
        <div class="mact"><span class="muted sm">Corriger mon statut :</span><div class="self"><button class="sb ok${s === 'ok' ? ' on' : ''}" id="mjOk" title="Réussi">✓</button><button class="sb ko${s === 'ko' ? ' on' : ''}" id="mjKo" title="À revoir">✗</button></div><button class="btn pri" id="mGo" style="margin-left:auto">${mst.pos < n - 1 ? 'Suivant →' : 'Terminer la série'}</button></div>${cmBox(c.id)}`
       : `<div class="mact"><button class="btn pri big" id="mVal"${msel.size ? '' : ' disabled'}>Valider</button><span class="muted sm">${one ? 'Une seule bonne réponse.' : 'Une ou plusieurs réponses justes.'}</span></div>`}`;
   } else {
     body = `<div class="muted sm" style="margin-bottom:4px">Question ouverte</div><textarea id="mDraft" placeholder="Écris ta réponse (facultatif)…">${esc(mdraft)}</textarea>
-     ${mopen ? `<div class="ans">${fmt(c.e)}</div>${c.src ? `<div class="src">${esc(c.src)}</div>` : ''}
+     ${mopen ? `<div class="ans">${fmt(c.e)}</div>${c.src ? `<div class="src">${esc(c.src)}</div>` : ''}${fiBtn(c)}
        <div class="judge"><button class="j-ok${s === 'ok' ? ' on' : ''}" id="mjOk">✓ Je savais</button><button class="j-ko${s === 'ko' ? ' on' : ''}" id="mjKo">✗ À revoir</button></div>
        <div class="mact"><button class="btn pri" id="mGo" style="margin-left:auto">${mst.pos < n - 1 ? 'Suivant →' : 'Terminer la série'}</button></div>${cmBox(c.id)}`
       : `<div class="reveal"><button class="btn pri big" id="mShow">Voir la réponse</button></div>`}`;
@@ -915,7 +918,7 @@ function vCase(id) {
     h += `${q.pre ? `<div class="card" style="padding:10px 14px;margin-bottom:8px;font-style:italic">${inl(q.pre)}</div>` : ''}
     <div class="card q${r ? ' r-' + r : ''}" data-k="${k}"><div class="qh"><div class="qn">${j + 1}</div><div class="qt">${qhtml(q.q)}</div></div>
      <div class="qa"><button class="btn pri sh">Voir la réponse</button><div class="self"><button class="sb ok${r === 'ok' ? ' on' : ''}" title="Su">✓</button><button class="sb ko${r === 'ko' ? ' on' : ''}" title="À revoir">✗</button></div></div>
-     ${itw(k)}<div class="ansd">${fmt(q.a)}<div class="src">${esc(q.src)}</div>${cmBox(k)}</div></div>`;
+     ${itw(k)}<div class="ansd">${fmt(q.a)}<div class="src">${esc(q.src)}</div>${fiBtn(q)}${cmBox(k)}</div></div>`;
   });
   h += `<div class="pn"><button class="btn" id="prevC" ${i ? '' : 'disabled'}>← Dossier précédent</button><button class="btn" id="nextC" ${i < CASES.length - 1 ? '' : 'disabled'}>Dossier suivant →</button></div></div>`;
   app.innerHTML = h;
@@ -1353,21 +1356,21 @@ function exMark(E, k, v) {
     const c = k.startsWith('d:') ? CASES.find(x => x.id === k.split(':')[1]) : (CARDS.find(x => x.id === k) || QCMS.find(x => x.id === k)); if (c) logJ(k.startsWith('d:') ? 'd:' + c.th : c.k, v === 'ok'); }
   local.set(exKey(), E);
 }
-function exQA(E, k, q, a, src, ro) {
+function exQA(E, k, q, a, src, ro, fo) {
   const u = (E.ans[k] || '').trim(), m = E.marks[k];
   return `<div class="card q exc${m ? ' r-' + m : ''}" data-k="${esc(k)}"><div class="qt">${qhtml(q)}</div>
    <div class="exu"><div class="muted sm">Ta réponse</div>${u ? esc(u).replace(/\n/g, '<br>') : '<i class="muted">Pas de réponse</i>'}</div>
-   <div class="ansd" style="display:block"><div class="muted sm" style="margin-bottom:4px">Correction</div>${fmt(a)}<div class="src">${esc(src || '')}</div></div>
+   <div class="ansd" style="display:block"><div class="muted sm" style="margin-bottom:4px">Correction</div>${fmt(a)}<div class="src">${esc(src || '')}</div>${fiBtn(fo)}</div>
    ${ro ? '' : `<div class="qa"><span class="muted sm">L'essentiel y est ?</span><div class="self"><button type="button" class="sb ok${m === 'ok' ? ' on' : ''}" title="Juste">✓</button><button type="button" class="sb ko${m === 'ko' ? ' on' : ''}" title="Faux ou insuffisant">✗</button></div></div>`}</div>`;
 }
 function exList(E, filt, ro) {
   let h = '', n = 0;
   E.items.forEach(it => {
-    if (it.t === 'c') { const c = CARDS.find(x => x.id === it.id); if (!c || (filt && !filt(c.id))) return; n++; h += `<div class="muted sm exl">QROC ${E.items.indexOf(it) + 1} · ${esc(c.cn)}</div>` + exQA(E, c.id, c.q, c.a, c.src, ro); }
+    if (it.t === 'c') { const c = CARDS.find(x => x.id === it.id); if (!c || (filt && !filt(c.id))) return; n++; h += `<div class="muted sm exl">QROC ${E.items.indexOf(it) + 1} · ${esc(c.cn)}</div>` + exQA(E, c.id, c.q, c.a, c.src, ro, c); }
     else if (it.t === 'm') { const c = QCMS.find(x => x.id === it.id); if (!c || (filt && !filt(c.id))) return; n++; h += `<div class="muted sm exl">QCM ${E.items.indexOf(it) - E.nq + 1} · ${esc(c.cn)}</div>` + exQcm(E, c); }
     else { const c = CASES.find(x => x.id === it.id); if (!c) return; const ks = caseIds(c).filter(k => !filt || filt(k)); if (!ks.length) return;
       h += `<div class="sect" style="margin-top:18px">Cas clinique · ${esc(c.title)}</div><details class="card exv"><summary>Relire l'énoncé</summary>${fmt(c.v)}</details>`;
-      c.qs.forEach((q, j) => { const k = `d:${c.id}:${j}`; if (filt && !filt(k)) return; n++; h += (q.pre ? `<div class="card" style="padding:10px 14px;margin-bottom:8px;font-style:italic">${inl(q.pre)}</div>` : '') + exQA(E, k, `${j + 1}. ${q.q}`, q.a, q.src, ro); }); }
+      c.qs.forEach((q, j) => { const k = `d:${c.id}:${j}`; if (filt && !filt(k)) return; n++; h += (q.pre ? `<div class="card" style="padding:10px 14px;margin-bottom:8px;font-style:italic">${inl(q.pre)}</div>` : '') + exQA(E, k, `${j + 1}. ${q.q}`, q.a, q.src, ro, q); }); }
   });
   return { h, n };
 }
@@ -1376,7 +1379,7 @@ function exQcm(E, c) {
   return `<div class="card q exc${E.marks[c.id] ? ' r-' + E.marks[c.id] : ''}" data-m="1">${cas ? `<details class="exv"><summary>Cas clinique · ${esc(cas.title)}</summary>${fmt(cas.v)}</details>` : ''}${c.pre ? `<div class="mpre" style="padding:0 0 6px">${inl(c.pre)}</div>` : ''}<div class="qt">${qhtml(c.q)}</div>
    <div class="mopts">${c.o.map((o, i) => { const on = sel.includes(i), ok = c.c.includes(i), cl = on && ok ? 'good' : on ? 'bad' : ok ? 'miss' : 'dim'; return `<div class="mo ${cl}"><span class="ml">${LET[i]}</span><span class="mt">${inl(o)}</span><span class="mk">${on && ok ? '✓' : on ? '✗' : ok ? 'à cocher' : ''}</span></div>`; }).join('')}</div>
    <div class="mverd ${ex ? 'ok' : 'ko'}">${!sel.length ? 'Pas de réponse' : ex ? 'Juste' : `Faux — ${good}/${c.c.length} bonne${c.c.length > 1 ? 's' : ''} réponse${c.c.length > 1 ? 's' : ''}`} · corrigé automatiquement</div>
-   ${c.e ? `<div class="ansd" style="display:block">${fmt(c.e)}</div>` : ''}<div class="src">${esc(c.src || '')}</div></div>`;
+   ${c.e ? `<div class="ansd" style="display:block">${fmt(c.e)}</div>` : ''}<div class="src">${esc(c.src || '')}</div>${fiBtn(c)}</div>`;
 }
 function exCorr(E) {
   const keys = exAllKeys(E), L = exList(E, null, false);
