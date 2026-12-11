@@ -339,6 +339,8 @@ function vParcours(change) {
 }
 const parcBadge = () => PARC ? `<a class="pbadge" href="#/parametres" title="Mon parcours, modifiable dans les Paramètres">${PARC_LAB[PARC]}</a>` : '';
 const displayName = () => user ? ((user.user_metadata && user.user_metadata.full_name) || user.name || (user.email || '').split('@')[0]) : '';
+/* « Dr » devant le nom, sans doublon si le nom commence déjà par Dr, Docteur, Pr ou Professeur */
+const drName = () => { const n = displayName().trim(); return !n || /^(dr|docteur|doctor|pr|professeur|prof)\b\.?/i.test(n) ? n : 'Dr ' + n; };
 
 /* ───────── Routage ───────── */
 const AUTH_ROUTES = ['accueil', 'cartes', 'qcm', 'dossiers', 'dossier', 'profil', 'examen', 'stats', 'outils', 'signalements', 'parametres'];
@@ -523,7 +525,7 @@ function vHome() {
   if (wk) { const o = CARDS.find(c => c.k === wk);
     sugg.push(`<div class="sg"><div><b>Point faible : ${esc(o.cn)}</b><div class="muted">${kc[wk]} cartes à revoir dans ce cours</div></div><a class="btn" href="#/cartes" id="goWeak">Travailler ce cours</a></div>`); }
   if (!sugg.length) sugg.push(`<div class="sg"><div><b>Commencer une série</b><div class="muted">Choisis un cours ou tout le programme.</div></div><a class="btn pri" href="#/cartes">Commencer</a></div>`);
-  app.innerHTML = `<div class="hello"><img src="logo.svg" alt=""><div style="flex:1"><h1 style="margin:0">Bonjour ${esc(displayName())}</h1><div class="muted">Quelques QROC aujourd'hui ? ${parcBadge()}</div></div><a class="btn" href="#/stats">Tableau de bord</a><a class="btn" href="#/outils">Outils</a></div>
+  app.innerHTML = `<div class="hello"><img src="logo.svg" alt=""><div style="flex:1"><h1 style="margin:0">Bonjour ${esc(drName())}</h1><div class="muted">Quelques QROC aujourd'hui ? ${parcBadge()}</div></div><a class="btn" href="#/stats">Tableau de bord</a><a class="btn" href="#/outils">Outils</a></div>
   <div class="grid2">${goalCard}<div class="card tile"><h3>Pour aujourd'hui</h3>${sugg.join('')}<div class="sg"><div><b>Mode garde</b><div class="muted">${gardeTxt()}</div></div><button class="btn" type="button" id="goGarde">Lancer</button></div></div></div>
   ${qdjCard()}
   <div class="grid2" style="margin-top:14px">
@@ -1581,7 +1583,7 @@ function vProfile() {
   const P = planGet();
   const favs = Object.keys(notes).filter(id => notes[id] && (notes[id].fav || notes[id].body) && idInScope(id));
   app.innerHTML = `<h2>Mon profil</h2><div class="card tile">
-   <div><b>${esc(displayName())}</b><div class="muted">${esc(user.email || '')}</div></div>
+   <div><b>${esc(drName())}</b><div class="muted">${esc(user.email || '')}</div></div>
    <div class="legend"><span><b>${cc.ok}</b> QROC sues</span><span><b>${cc.ko}</b> à revoir</span><span><b>${dc.ok}</b> questions de dossiers réussies</span></div>
    <div class="cta" style="justify-content:flex-start"><a class="btn pri" href="#/parametres">Paramètres</a><a class="btn" href="#/stats">Tableau de bord</a><a class="btn" href="#/examen">Examen blanc</a></div></div>
    <div class="sect">Planning jusqu'à l'examen</div><div class="card tile">
