@@ -1207,7 +1207,7 @@ function readApply() {
   if (r.th === 'light' || r.th === 'dark' || r.th === 'sepia') h.dataset.theme = r.th; else delete h.dataset.theme;
   if (FONTS[r.ff]) h.dataset.font = r.ff; else delete h.dataset.font;
   const dark = r.th === 'dark' || (r.th === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
-  document.querySelectorAll('meta[name="theme-color"]').forEach(m => { m.content = r.th === 'sepia' ? '#f3e9d2' : r.th === 'auto' || !r.th ? (m.media.includes('dark') ? '#141019' : '#fff8ee') : dark ? '#141019' : '#fff8ee'; });
+  document.querySelectorAll('meta[name="theme-color"]').forEach(m => { m.content = r.th === 'sepia' ? '#f3e9d2' : r.th === 'auto' || !r.th ? ((m.getAttribute('media') || '').includes('dark') ? '#141019' : '#fff8ee') : dark ? '#141019' : '#fff8ee'; });
 }
 function readSet(p) { local.set('qrocrine_read', Object.assign(readGet(), p)); readApply(); }
 
