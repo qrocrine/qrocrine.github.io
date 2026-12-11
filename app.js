@@ -666,6 +666,23 @@ document.addEventListener('touchend', e => { if (x0 === null) return; const dx =
 
 /* ───────── QCM ───────── */
 let mst, mlist = [], msel = new Set(), mval = false, mopen = false, mdraft = '', msess = {}, mdone = false, mCasOpen = new Set(), mKeep = false;
+/* motivation : série de bonnes réponses, chrono de la série, animation au moment de la correction */
+let mstreak = 0, mbest = 0, mt0 = 0, mAnim = null;
+const RMOT = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+function burst(el, n = 34) {
+  if (RMOT() || !el) return;
+  const r = el.getBoundingClientRect(), W = innerWidth, H = innerHeight, dpr = Math.min(2, window.devicePixelRatio || 1), cv = document.createElement('canvas');
+  cv.className = 'fx'; cv.width = W * dpr; cv.height = H * dpr; document.body.appendChild(cv);
+  const x = cv.getContext('2d'); x.scale(dpr, dpr);
+  const cs = getComputedStyle(document.documentElement), cols = ['--ok', '--brand', '--caramel', '--endo', '--diab'].map(v => cs.getPropertyValue(v).trim()).filter(Boolean);
+  const ox = r.left + r.width / 2, oy = r.top + r.height / 2;
+  const P = Array.from({ length: n }, () => { const a = Math.random() * Math.PI * 2, v = 2.5 + Math.random() * 5; return { x: ox, y: oy, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 4, s: 4 + Math.random() * 4, r: Math.random() * 6, vr: (Math.random() - .5) * .4, c: cols[Math.floor(Math.random() * cols.length)] || '#1f8a55' }; });
+  const t0 = performance.now();
+  (function f(t) { const k = (t - t0) / 1100; x.clearRect(0, 0, W, H); if (k >= 1) { cv.remove(); return; }
+    x.globalAlpha = 1 - k * k; P.forEach(p => { p.vy += .25; p.vx *= .985; p.x += p.vx; p.y += p.vy; p.r += p.vr; x.save(); x.translate(p.x, p.y); x.rotate(p.r); x.fillStyle = p.c; x.fillRect(-p.s / 2, -p.s / 3, p.s, p.s * .66); x.restore(); });
+    requestAnimationFrame(f); })(t0);
+}
+const mDur = ms => { const m = Math.round(ms / 60000); return m < 1 ? 'moins d\'une minute' : m + ' min'; };
 const casOf = q => q && q.cas ? QCAS.find(c => c.id === q.cas) : null;
 const LET = 'ABCDEFGH';
 const mExact = (sel, c) => sel.length === c.length && c.every(i => sel.includes(i));
@@ -691,7 +708,7 @@ function vQcm() {
   if (!Array.isArray(mst.cours)) mst.cours = []; if (!['all', 'iso', 'cas'].includes(mst.kind)) mst.kind = 'all';
   if (mst.status === 'due' && !srsOn()) mst.status = 'all';
   mst.q = ''; if (!mKeep || !Array.isArray(mst.retry)) { mst.retry = null; mst.rlab = null; } mKeep = false;
-  msel = new Set(); mval = false; mopen = false; mdraft = ''; msess = {}; mdone = false; mCasOpen = new Set();
+  msel = new Set(); mval = false; mopen = false; mdraft = ''; msess = {}; mdone = false; mCasOpen = new Set(); mstreak = 0; mbest = 0; mt0 = 0;
   app.innerHTML = `<div class="stats"><button type="button" class="card stat ok" data-st="ok"><b id="mOk">0</b><span>réussis</span></button><button type="button" class="card stat ko" data-st="ko"><b id="mKo">0</b><span>à revoir</span></button><button type="button" class="card stat" data-st="new"><b id="mNew">0</b><span>jamais faits</span></button></div>
   <div class="chips" id="mChips"${scoped() ? ' hidden' : ''}>${[['all', 'Tout'], ...Object.keys(MODS).map(k => [k, MODS[k][0]])].map(([k, v]) => `<button class="chip${mst.spe === k ? ' on' : ''}" data-v="${k}">${v}</button>`).join('')}</div>
   <div class="ctrl"><select id="mYear" aria-label="Année"${scoped() ? ' hidden' : ''}><option value="all">Toutes les années</option><option value="1">1re année</option><option value="2">2e année</option></select>
@@ -736,7 +753,7 @@ function mBuild() {
   if (mst.shuffle) { const r = rnd(mst.seed); for (let i = G.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [G[i], G[j]] = [G[j], G[i]]; } }
   mlist = G.flat(); if (mst.pos >= mlist.length) mst.pos = 0;
 }
-function mRefilter() { mst.pos = 0; mst.retry = null; mst.rlab = null; mReset(); msess = {}; mdone = false; mBuild(); mRender(); }
+function mRefilter() { mst.pos = 0; mst.retry = null; mst.rlab = null; mReset(); msess = {}; mdone = false; mstreak = 0; mbest = 0; mt0 = 0; mBuild(); mRender(); }
 function mReset() { msel = new Set(); mval = false; mopen = false; mdraft = ''; }
 function mRender() {
   if (!$('mstage')) return;
@@ -753,27 +770,32 @@ function mRender() {
   if (mdone) {
     const ids = Object.keys(msess), sk = ids.filter(id => msess[id] === 'ko'), so = ids.length - sk.length, p = ids.length ? Math.round(so / ids.length * 100) : 0;
     const adv = !ids.length ? '' : p >= 80 ? 'Très solide. Passe à un autre cours, ou resserre sur les ★★★.' : p >= 50 ? 'Bonne base. Refais tes erreurs maintenant, tant qu\'elles sont fraîches.' : 'Relis les explications des QCM ratés, puis refais tes erreurs.';
-    st.innerHTML = `<div class="card qcard end bilan"><h2>Série terminée</h2>${ids.length ? `<div class="bil"><b>${p} %</b><span>de réussite</span></div><p class="muted" style="margin:0">${so} juste${so > 1 ? 's' : ''} · ${sk.length} à revoir · ${ids.length} QCM répondu${ids.length > 1 ? 's' : ''}</p><p style="margin:4px 0 0">${adv}</p>` : ''}
+    const miss = sk.map(id => ALL_QCM.find(q => q.id === id)).filter(Boolean), dur = mt0 ? Date.now() - mt0 : 0;
+    st.innerHTML = `<div class="card qcard end bilan${p === 100 && ids.length ? ' perfect' : ''}"><h2>${p === 100 && ids.length ? 'Sans faute !' : 'Série terminée'}</h2>${ids.length ? `<div class="bil"><b>${p} %</b><span>de réussite</span></div><p class="muted" style="margin:0">${so} juste${so > 1 ? 's' : ''} · ${sk.length} à revoir · ${ids.length} QCM répondu${ids.length > 1 ? 's' : ''}</p>
+      <div class="mstats"><span><b>${mbest}</b> meilleure série</span>${dur ? `<span><b>${mDur(dur)}</b> au total</span><span><b>${Math.max(1, Math.round(dur / 1000 / ids.length))} s</b> par QCM</span>` : ''}</div><p style="margin:4px 0 0">${adv}</p>` : ''}
+     ${miss.length ? `<div class="mmiss"><b>À revoir</b><ol>${miss.slice(0, 12).map(q => `<li><span class="muted sm">${esc(q.cn)}</span>${inl(q.q)}</li>`).join('')}</ol>${miss.length > 12 ? `<div class="muted sm">et ${miss.length - 12} autre${miss.length - 12 > 1 ? 's' : ''}</div>` : ''}</div>` : ''}
      <div class="cta">${sk.length ? `<button class="btn pri" id="mRetry">Refaire mes erreurs (${sk.length})</button>` : ''}<button class="btn" id="mAgain">Nouvelle série</button></div></div>`;
-    if (sk.length) $('mRetry').onclick = () => { mst.retry = sk; mst.rlab = null; mst.pos = 0; mdone = false; msess = {}; mReset(); mBuild(); mRender(); };
+    if (ids.length >= 5 && p >= 80 && mAnim === 'end') { mAnim = null; setTimeout(() => burst(st.querySelector('.bil'), p === 100 ? 70 : 40), 80); }
+    if (sk.length) $('mRetry').onclick = () => { mst.retry = sk; mst.rlab = null; mst.pos = 0; mdone = false; msess = {}; mstreak = 0; mbest = 0; mt0 = 0; mReset(); mBuild(); mRender(); };
     $('mAgain').onclick = () => { if (mst.shuffle) mst.seed = Math.floor(Math.random() * 1e5) + 1; mRefilter(); };
     return;
   }
+  if (!mt0) mt0 = Date.now();
   const c = mlist[mst.pos], s = progress[c.id], m = MODS[c.m], cas = casOf(c), first = cas && (mst.pos === 0 || mlist[mst.pos - 1].cas !== c.cas);
   if (cas && first) mCasOpen.add(cas.id);
   const nCas = cas ? mlist.filter(x => x.cas === cas.id) : [], iCas = cas ? nCas.indexOf(c) + 1 : 0;
   let body;
   if (c.o.length) {
-    const sel = [...msel], ex = mExact(sel, c.c), good = sel.filter(i => c.c.includes(i)).length, extra = sel.length - good;
-    body = `<div class="mopts">${c.o.map((o, i) => { const on = msel.has(i), ok = c.c.includes(i);
+    const sel = [...msel], ex = mExact(sel, c.c), good = sel.filter(i => c.c.includes(i)).length, extra = sel.length - good, one = c.t === 'qcs';
+    body = `<div class="mopts${one ? ' one' : ''}" role="${one ? 'radiogroup' : 'group'}">${c.o.map((o, i) => { const on = msel.has(i), ok = c.c.includes(i);
       const cl = mval ? (on && ok ? 'good' : on ? 'bad' : ok ? 'miss' : 'dim') : (on ? 'sel' : '');
       const mk = mval ? (on && ok ? '✓' : on ? '✗' : ok ? 'à cocher' : '') : '';
       return `<button type="button" class="mo ${cl}" data-i="${i}" aria-pressed="${on}"${mval ? ' disabled' : ''}><span class="ml">${LET[i]}</span><span class="mt">${inl(o)}</span>${mk ? `<span class="mk">${mk}</span>` : ''}</button>`; }).join('')}</div>
-     ${mval ? `<div class="mverd ${ex ? 'ok' : 'ko'}">${ex ? 'Juste' : `Faux — ${good}/${c.c.length} bonne${c.c.length > 1 ? 's' : ''} réponse${c.c.length > 1 ? 's' : ''}${extra ? ` · ${extra} en trop` : ''}`}</div>
+     ${mval ? `<div class="mverd ${ex ? 'ok' : 'ko'}">${ex ? `<span class="mtick" aria-hidden="true">✓</span> Juste${mstreak >= 3 ? `<span class="mstreak">${mstreak} d'affilée</span>` : ''}` : `Faux — ${good}/${c.c.length} bonne${c.c.length > 1 ? 's' : ''} réponse${c.c.length > 1 ? 's' : ''}${extra ? ` · ${extra} en trop` : ''}`}</div>
        <div class="muted sm">Réponse${c.c.length > 1 ? 's' : ''} juste${c.c.length > 1 ? 's' : ''} : <b style="color:var(--ink)">${c.c.map(i => LET[i]).join(', ')}</b></div>
        ${c.e ? `<div class="ans">${fmt(c.e)}</div>` : ''}${c.src ? `<div class="src">${esc(c.src)}</div>` : ''}
        <div class="mact"><span class="muted sm">Corriger mon statut :</span><div class="self"><button class="sb ok${s === 'ok' ? ' on' : ''}" id="mjOk" title="Réussi">✓</button><button class="sb ko${s === 'ko' ? ' on' : ''}" id="mjKo" title="À revoir">✗</button></div><button class="btn pri" id="mGo" style="margin-left:auto">${mst.pos < n - 1 ? 'Suivant →' : 'Terminer la série'}</button></div>${cmBox(c.id)}`
-      : `<div class="mact"><button class="btn pri big" id="mVal"${msel.size ? '' : ' disabled'}>Valider</button><span class="muted sm">Une ou plusieurs réponses justes.</span></div>`}`;
+      : `<div class="mact"><button class="btn pri big" id="mVal"${msel.size ? '' : ' disabled'}>Valider</button><span class="muted sm">${one ? 'Une seule bonne réponse.' : 'Une ou plusieurs réponses justes.'}</span></div>`}`;
   } else {
     body = `<div class="muted sm" style="margin-bottom:4px">Question ouverte</div><textarea id="mDraft" placeholder="Écris ta réponse (facultatif)…">${esc(mdraft)}</textarea>
      ${mopen ? `<div class="ans">${fmt(c.e)}</div>${c.src ? `<div class="src">${esc(c.src)}</div>` : ''}
@@ -783,7 +805,7 @@ function mRender() {
   }
   st.innerHTML = `${cas ? `<details class="card mcas" style="--c:${m[1]}" data-cas="${esc(cas.id)}"${mCasOpen.has(cas.id) ? ' open' : ''}><summary>Cas clinique · ${esc(cas.title)}</summary><div class="vig-b">${fmt(cas.v)}</div></details>` : ''}
    ${c.pre ? `<div class="card mpre">${inl(c.pre)}</div>` : ''}
-   <div class="card qcard mcard" style="--c:${m[1]}">
+   <div class="card qcard mcard${mAnim === c.id ? ' anim' : ''}" style="--c:${m[1]}">
    <div class="qtop"><span class="stars" title="Priorité">${STARS(c.s)}</span><span class="spe">${m[0]} · ${YR(c.y)}</span><span class="theme">${esc(c.cn)}</span>${cas ? `<span class="tag">QCM sur cas · ${iCas}/${nCas.length}</span>` : ''}${s ? `<span class="st ${s}">${s === 'ok' ? 'Réussi' : 'À revoir'}</span>` : ''}</div>
    <div class="qtext mq">${qhtml(c.q)}</div>${body}${itw(c.id)}</div>`;
   const cd = st.querySelector('.mcas'); if (cd) cd.ontoggle = () => { if (cd.open) mCasOpen.add(cas.id); else mCasOpen.delete(cas.id); };
@@ -795,21 +817,22 @@ function mRender() {
   if (jo) jo.onclick = () => mJudge('ok'); if (jk) jk.onclick = () => mJudge('ko');
   const G = $('mGo'); if (G) G.onclick = () => mMove(1);
   bindCm(st); bindTools(st);
+  if (mAnim === c.id) { mAnim = null; const v = st.querySelector('.mverd.ok'); if (v && mstreak >= 5 && mstreak % 5 === 0) burst(v, 30); }
 }
-function mToggle(i) { if (mval) return; const c = mlist[mst.pos]; if (!c || !c.o.length || i >= c.o.length) return; if (msel.has(i)) msel.delete(i); else msel.add(i); mRender(); }
+function mToggle(i) { if (mval) return; const c = mlist[mst.pos]; if (!c || !c.o.length || i >= c.o.length) return; if (c.t === 'qcs') { const was = msel.has(i); msel = new Set(was ? [] : [i]); } else if (msel.has(i)) msel.delete(i); else msel.add(i); mRender(); }
 function mRecord(c, v) {
   setStatus(c.id, v); srsUpdate(c.id, v);
-  if (!(c.id in msess)) { bumpDaily(); logJ(c.k, v === 'ok'); }
+  if (!(c.id in msess)) { bumpDaily(); logJ(c.k, v === 'ok'); mstreak = v === 'ok' ? mstreak + 1 : 0; mbest = Math.max(mbest, mstreak); }
   msess[c.id] = v;
 }
 function mValidate() {
   const c = mlist[mst.pos]; if (!c || mval || !msel.size) return;
-  mval = true; mRecord(c, mExact([...msel], c.c) ? 'ok' : 'ko'); mRender();
+  mval = true; mRecord(c, mExact([...msel], c.c) ? 'ok' : 'ko'); mAnim = c.id; mRender();
 }
 function mJudge(v) { const c = mlist[mst.pos]; if (!c) return; mRecord(c, v); mRender(); }
 function mMove(d) {
   if (!mlist.length || mdone) return; const n = mst.pos + d;
-  if (d > 0 && n >= mlist.length) { if (mval || mopen) { mdone = true; mRender(); } return; }
+  if (d > 0 && n >= mlist.length) { if (mval || mopen) { mdone = true; mAnim = 'end'; mRender(); } return; }
   if (n < 0) return; mst.pos = n; mReset(); mRender(); window.scrollTo(0, Math.min(window.scrollY, 0));
 }
 document.addEventListener('keydown', e => {
