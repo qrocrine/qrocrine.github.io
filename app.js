@@ -1960,17 +1960,28 @@ document.addEventListener('click', e => {
 let instEv = null;
 const isMob = () => isIOS() || /Android/i.test(navigator.userAgent);
 const iosOther = () => /CriOS|FxiOS|EdgiOS|OPiOS/.test(navigator.userAgent);
-const instCan = () => !standalone() && (isIOS() || !!instEv);
+const isAnd = () => /Android/i.test(navigator.userAgent) && !isIOS();
+const instCan = () => !standalone() && (isIOS() || isAnd() || !!instEv);
+/* Appli Android (fichier .apk publié sur GitHub, hors Play Store) : lien stable vers la dernière version */
+const APK = 'https://github.com/qrocrine/qrocrine.github.io/releases/latest/download/QROCrine.apk';
+const apkSteps = () => `<ol class="inst-s"><li><span><b>Télécharge</b> le fichier QROCrine.apk.<br><span class="muted sm">Si Chrome prévient que ce type de fichier peut être dangereux, touche <b>Télécharger quand même</b>.</span></span></li>
+  <li><span><b>Ouvre-le</b> depuis la notification ou tes Téléchargements. Si Android le demande, touche <b>Paramètres</b> et active <b>Autoriser cette source</b>, puis reviens.</span></li>
+  <li><span>Touche <b>Installer</b>, puis <b>Ouvrir</b>.<br><span class="muted sm">Si Play Protect affiche « Appli inconnue », touche <b>Plus de détails</b> puis <b>Installer quand même</b>.</span></span></li></ol>
+  <div class="muted sm">Ensuite, connecte-toi une fois avec internet : l'appli garde ta session, tes questions, les fiches et les figures, même sans connexion.</div>`;
+const apkBtn = (big) => `<a class="btn pri${big ? ' big' : ''}" id="apkD" href="${APK}" rel="noopener">Télécharger l'appli Android</a>`;
 const SVI = { share: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M8 7l4-4 4 4"/><path d="M8.5 10H6.5a1.5 1.5 0 0 0-1.5 1.5v8A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5v-8a1.5 1.5 0 0 0-1.5-1.5h-2"/></svg>',
   plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M12 8v8M8 12h8"/></svg>' };
 function instBlk() {
+  if (window.QROCRINE_APP === 'android') { const v = (navigator.userAgent.match(/QROCrineAndroid\/([\d.]+)/) || [])[1];
+    return `<div><b>Appli Android QROCrine${v ? ' ' + esc(v) : ''}</b></div><div class="muted sm">Les questions et le contenu se mettent à jour tout seuls. Si une nouvelle version de l'appli est annoncée, télécharge-la ici : elle s'installe par-dessus, sans perdre ta progression.</div><div class="cta" style="justify-content:flex-start"><a class="btn" href="${APK}" rel="noopener">Télécharger la dernière version</a></div>`; }
   if (standalone()) return '<div><b>QROCrine est installée sur cet appareil.</b></div><div class="muted sm">Elle s\'ouvre depuis son icône, en plein écran. Les questions restent disponibles sans connexion ; ta progression se synchronise dès que le réseau revient.</div>';
   const why = '<div class="muted sm">Gratuit, sans App Store ni Play Store : une icône sur ton écran d\'accueil, QROCrine en plein écran, et les questions même sans connexion.</div>';
   if (isIOS()) return `<div><b>Installer l'appli sur ton ${/iPad/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) ? 'iPad' : 'iPhone'}</b></div>${why}<div class="cta" style="justify-content:flex-start"><button class="btn pri" type="button" id="instO">Voir comment faire</button></div>`;
+  if (isAnd()) return `<div><b>Installer l'appli Android</b></div><div class="muted sm">Gratuite, hors Play Store : QROCrine en plein écran depuis son icône, et les questions même sans connexion. Une nouvelle version s'installe par-dessus, sans perdre ta progression.</div><div class="cta" style="justify-content:flex-start">${apkBtn()}</div>${apkSteps()}${instEv ? '<div class="muted sm">Ou, sans rien télécharger, la version web :</div><div class="cta" style="justify-content:flex-start;margin-top:0"><button class="btn" type="button" id="instO">Installer la version web</button></div>' : ''}`;
   if (instEv) return `<div><b>Installer l'appli</b></div>${why}<div class="cta" style="justify-content:flex-start"><button class="btn pri" type="button" id="instO">Installer</button></div>`;
   return `<div><b>Installer l'appli</b></div>${why}<div class="muted sm">Dans le menu du navigateur (⋮ ou ☰), choisis <b>Installer l'application</b> ou <b>Ajouter à l'écran d'accueil</b>.</div>`;
 }
-function instBind() { const b = $('instO'); if (b) b.onclick = () => isIOS() ? instSheet() : instPrompt(); }
+function instBind() { const b = $('instO'); if (b) b.onclick = () => isIOS() ? instSheet() : instPrompt(); const d = $('apkD'); if (d) d.onclick = () => local.set('qrocrine_inst', 1); }
 function instRefresh() { const b = $('instB'); if (b) { b.innerHTML = instBlk(); instBind(); } }
 async function instPrompt() {
   if (!instEv) return; const ev = instEv; instClose();
@@ -1986,17 +1997,19 @@ function instSheet() {
   o.id = 'inst'; o.className = 'inst'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true'); o.setAttribute('aria-labelledby', 'instT');
   const s1 = iosOther() ? 'Touche <b>Partager</b>, en haut à droite à côté de l\'adresse.' : 'Touche <b>Partager</b>, en bas de Safari.<br><span class="muted sm">Si tu ne le vois pas : touche d\'abord <b>⋯</b> en bas à droite.</span>';
   o.innerHTML = `<div class="card inst-in"><button type="button" class="inst-x" aria-label="Fermer">✕</button>
-   <div class="inst-h"><img src="icon-192.png" alt=""><div><b id="instT">Installer l'appli QROCrine</b><span class="muted sm">Gratuit, sans App Store : une icône sur ton écran d'accueil, en plein écran, et les questions même sans connexion.</span></div></div>
+   <div class="inst-h"><img src="icon-192.png" alt=""><div><b id="instT">Installer l'appli QROCrine</b><span class="muted sm">${isAnd() ? 'Gratuite, hors Play Store' : 'Gratuit, sans App Store'} : une icône sur ton écran d'accueil, en plein écran, et les questions même sans connexion.</span></div></div>
    ${ios ? `<ol class="inst-s"><li><span class="inst-i">${SVI.share}</span><span>${s1}</span></li>
      <li><span class="inst-i">${SVI.plus}</span><span>Choisis <b>Sur l'écran d'accueil</b>.<br><span class="muted sm">Fais défiler la liste vers le bas si besoin.</span></span></li>
      <li><span class="inst-i inst-t">Ajouter</span><span>Touche <b>Ajouter</b> en haut à droite.<br><span class="muted sm">Laisse « Ouvrir comme app web » activé s'il apparaît.</span></span></li></ol>
      <div class="muted sm">Ensuite, ouvre QROCrine depuis sa nouvelle icône et connecte-toi une fois, avec du réseau : l'appli garde ensuite ta session et tes questions, même hors connexion. Tu retrouves ces étapes dans Paramètres.</div>
      <div class="cta"><button class="btn" type="button" id="instL">Plus tard</button></div>`
+   : isAnd() ? `${apkSteps()}<div class="cta">${apkBtn(true)}<button class="btn" type="button" id="instL">Plus tard</button></div><div class="muted sm" style="margin-top:8px">Tu retrouves ce bouton et ces étapes dans Paramètres.</div>`
    : `<div class="cta"><button class="btn pri big" type="button" id="instG">Installer</button><button class="btn" type="button" id="instL">Plus tard</button></div><div class="muted sm" style="margin-top:8px">Tu retrouves ce bouton dans Paramètres.</div>`}</div>`;
   instFocus = document.activeElement; document.body.appendChild(o);
   o.onclick = e => { if (e.target === o) instClose(); };
   o.querySelector('.inst-x').onclick = instClose; $('instL').onclick = instClose;
   const g = $('instG'); if (g) g.onclick = instPrompt;
+  const d = $('apkD'); if (d) d.onclick = () => local.set('qrocrine_inst', 1);
   document.addEventListener('keydown', instKey); o.querySelector('.inst-x').focus({ preventScroll: true });
 }
 /* montrée une seule fois, sur la page d'accueil ou de présentation, jamais en pleine révision */
