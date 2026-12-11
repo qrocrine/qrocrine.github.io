@@ -362,7 +362,7 @@ input[type=date],input[type=number]{font:inherit;font-size:calc(16px*var(--fz,1)
 .fv{border-top:1px solid var(--line);padding:10px 0}.fv:first-of-type{border-top:0}
 .fv-h{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:calc(13.5px*var(--fz,1))}.fv-h .btn{padding:5px 11px;font-size:calc(14px*var(--fz,1));flex:none}
 .fv-q{font-weight:700;margin-top:4px}.fv-n{margin-top:6px;background:var(--soft);border-radius:10px;padding:7px 10px;font-size:calc(15px*var(--fz,1))}
-.offp{position:fixed;top:calc(62px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:40;background:var(--ink);color:var(--bg);font-size:calc(13.5px*var(--fz,1));padding:6px 13px;border-radius:999px;box-shadow:var(--shadow)}
+
 /* examen */
 .pres{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
 @media (max-width:760px){.pres{grid-template-columns:1fr 1fr}}
@@ -570,6 +570,20 @@ kbd{font-family:inherit;font-size:.85em;border:1px solid var(--line);border-bott
 @media (min-width:700px){.inst{align-items:center}.inst-in{border-radius:22px}}
 @keyframes instF{from{opacity:0}}@keyframes instU{from{transform:translateY(40px);opacity:0}}
 @media (prefers-reduced-motion:reduce){.inst,.inst-in{animation:none}}
+.fv{position:fixed;inset:0;z-index:960;background:var(--bg);display:flex;flex-direction:column;animation:instF .15s ease}
+.fv-h{display:flex;align-items:center;gap:10px;padding:calc(8px + env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left));border-bottom:1px solid var(--line);background:var(--surface)}
+.fv-h b{font-family:Sora,sans-serif;font-size:calc(15px*var(--fz,1));line-height:1.25;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.fv-x{flex:none;width:44px;height:44px;border:0;border-radius:50%;background:var(--soft);color:var(--ink);font-size:18px;cursor:pointer}
+.fv-b{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding-bottom:env(safe-area-inset-bottom)}
+.fv-b.pdf{display:flex;flex-direction:column;align-items:center;gap:10px;padding:10px 8px calc(16px + env(safe-area-inset-bottom));background:var(--soft)}
+.fv-p{width:100%;height:auto;background:#fff;border-radius:6px;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.fv-f{width:100%;height:100%;border:0;background:#fff;display:block}
+html.fv-on,html.fv-on body{overflow:hidden}
+.top{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
+.offp{flex:none;font-size:12px;line-height:1;padding:5px 9px;border-radius:999px;background:var(--soft);color:var(--muted);border:1px solid var(--line);white-space:nowrap;font-weight:600}
+.inst-in{max-height:88dvh}
+/* Appli installée : sensation d'appli (pas de rebond de toute la page, pas de menu d'appui long sur les boutons) */
+@media (display-mode:standalone){html,body{overscroll-behavior-y:none}a,button,.btn,.tabbar,.nav,.mo,.chip,.tog{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}}
 </style>
 </head>
 <body>

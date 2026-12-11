@@ -4,22 +4,29 @@
    si les questions ont changé, la page propose « Actualiser ».
    Fiches : réseau d'abord, copie locale hors connexion. Polices, images et bibliothèque Supabase : copie locale d'abord.
    Appli installée : les fiches et figures citées dans data.js sont gardées sur l'appareil (« warm »), pour réviser sans connexion. Les appels à la base Supabase ne passent jamais par le cache. */
-const CACHE = 'qrocrine-v9';
+const CACHE = 'qrocrine-v10';
+// Fichiers qui changent rarement (fiches, figures, polices, bibliothèques) : cache durable, gardé d'une version du site à l'autre,
+// pour ne pas tout retélécharger à chaque mise à jour.
+const FILES = 'qrocrine-files-v1';
+const FONTS = ['carlito-greek-400-normal', 'carlito-greek-400-italic', 'carlito-greek-700-normal', 'carlito-latin-400-italic', 'carlito-latin-ext-400-normal', 'carlito-latin-ext-400-italic', 'carlito-latin-ext-700-normal',
+  'sora-latin-ext-300-normal', 'sora-latin-ext-600-normal', 'sora-latin-ext-700-normal', 'atkinson-hyperlegible-latin-400-normal', 'atkinson-hyperlegible-latin-700-normal', 'literata-latin-400-normal', 'literata-latin-700-normal', 'amiri-footer'].map(f => `fonts/${f}.woff2`);
+const LIBS = ['https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm', 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/legacy/build/pdf.min.mjs', 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/legacy/build/pdf.worker.min.mjs'];
 const SHELL = ['./', 'app.js', 'data.js', 'config.js', 'logo.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'favicon-32.png', 'manifest.webmanifest', 'icon-maskable-192.png', 'icon-maskable-512.png',
   'fonts/carlito-latin-400-normal.woff2', 'fonts/carlito-latin-700-normal.woff2', 'fonts/sora-latin-700-normal.woff2', 'fonts/sora-latin-600-normal.woff2', 'fonts/sora-latin-300-normal.woff2'];
 const CDN = ['cdn.jsdelivr.net'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => Promise.all(SHELL.map(u => c.add(new Request(u, { cache: 'reload' })).catch(() => { })))).then(() => self.skipWaiting()));
+  // le site, ses questions, puis fiches, figures, polices et bibliothèques : tout est prêt pour réviser sans connexion dès la première ouverture
+  e.waitUntil(caches.open(CACHE).then(c => Promise.all(SHELL.map(u => c.add(new Request(u, { cache: 'reload' })).catch(() => { })))).then(warm).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== FILES).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 // La page d'accueil du site est rangée sous une seule clé ; une fiche HTML ouverte dans un onglet garde la sienne.
 const keyOf = req => { const u = new URL(req.url); u.search = ''; u.hash = ''; const root = new URL('./', self.registration.scope).href;
   return u.href === root || u.href === root + 'index.html' ? root : u.href; };
-async function networkFirst(req, wait) {
-  const c = await caches.open(CACHE), k = keyOf(req);
+async function networkFirst(req, wait, store) {
+  const c = await caches.open(store || CACHE), k = keyOf(req);
   const net = fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' }).then(r => { if (r && r.ok) c.put(k, r.clone()); return r; });
   const hit = await c.match(k);
   if (!hit) return net;
@@ -54,16 +61,22 @@ async function staleRevalidate(req, e) {
 // Fiches et figures citées par les questions : téléchargées une à une en arrière-plan, seulement celles qui manquent.
 async function warm() {
   try {
-    const c = await caches.open(CACHE), d = await c.match(new URL('data.js', self.registration.scope).href);
-    if (!d) return;
-    const txt = await d.text(), seen = new Set();
-    for (const m of txt.matchAll(/(?:fiches|img)\/[\w\-./]+\.(?:pdf|html|png|jpe?g|webp|svg)/g)) seen.add(new URL(m[0], self.registration.scope).href);
+    const c = await caches.open(FILES), d = await (await caches.open(CACHE)).match(new URL('data.js', self.registration.scope).href);
+    const seen = new Set(FONTS.map(f => new URL(f, self.registration.scope).href));
+    if (d) for (const m of (await d.text()).matchAll(/(?:fiches|img)\/[\w\-./]+\.(?:pdf|html|png|jpe?g|webp|svg)/g)) seen.add(new URL(m[0], self.registration.scope).href);
     for (const u of seen) { if (await c.match(u)) continue; try { const r = await fetch(u, { credentials: 'same-origin' }); if (r && r.ok) await c.put(u, r); } catch { } }
+    // bibliothèques (connexion, lecture des PDF) et les modules qu'elles importent
+    const todo = LIBS.slice(), done = new Set();
+    while (todo.length && done.size < 60) {
+      const u = todo.shift(); if (done.has(u)) continue; done.add(u);
+      try { let r = await c.match(u); if (!r) { r = await fetch(u, { mode: 'cors' }); if (!r || !r.ok) continue; await c.put(u, r.clone()); }
+        const t = await r.text(); for (const m of t.matchAll(/(?:from|import)\s*\(?\s*["'](\/npm\/[^"']+)["']/g)) todo.push('https://cdn.jsdelivr.net' + m[1]); } catch { }
+    }
   } catch { }
 }
 self.addEventListener('message', e => { if (e.data && e.data.type === 'warm') e.waitUntil(warm()); });
 async function cacheFirst(req) {
-  const c = await caches.open(CACHE), hit = await c.match(req);
+  const c = await caches.open(FILES), hit = await c.match(req) || await (await caches.open(CACHE)).match(req);
   if (hit) return hit;
   const r = await fetch(req);
   if (r && (r.ok || r.type === 'opaque')) c.put(req, r.clone());
@@ -74,7 +87,7 @@ self.addEventListener('fetch', e => {
   const u = new URL(req.url);
   if (u.origin === location.origin) {
     if (u.pathname.endsWith('/data.js')) e.respondWith(staleRevalidate(req, e));
-    else if (u.pathname.includes('/fiches/')) e.respondWith(networkFirst(req, 4000));
+    else if (u.pathname.includes('/fiches/')) e.respondWith(networkFirst(req, 4000, FILES));
     else if (req.mode === 'navigate' || /\.(html|js|json|webmanifest)$/.test(u.pathname) || u.pathname.endsWith('/')) e.respondWith(networkFirst(req, req.mode === 'navigate' ? 3500 : 4000));
     else e.respondWith(cacheFirst(req));
   } else if (CDN.includes(u.hostname)) e.respondWith(cacheFirst(req));

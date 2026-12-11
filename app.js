@@ -168,19 +168,27 @@ document.addEventListener('visibilitychange', async () => {
   if (Date.now() - syncAt > 60000 && await syncRun(true) && /^#\/(accueil|stats)?$/.test(location.hash)) route();
 });
 const pkey = () => 'qrocrine_progress_' + (user ? user.id : 'anon');
+/* session enregistrée sur l'appareil par Supabase : elle reste valable hors connexion */
+function tokUser() {
+  try { const ref = new URL(CFG.SUPABASE_URL).hostname.split('.')[0], s = JSON.parse(localStorage.getItem('sb-' + ref + '-auth-token') || 'null');
+    const u = s && (s.user || (s.currentSession && s.currentSession.user)); return u && u.id ? { id: u.id, email: u.email, user_metadata: u.user_metadata || {} } : null; } catch (e) { return null; }
+}
+let ibP = null;
+const ibOnce = () => ibP || (ibP = initBackend().catch(e => { ibP = null; throw e; }));
 async function initBackend() {
   if (DEMO) { user = local.get('qrocrine_demo_user', null); return; }
   const hs = location.hash + location.search, recov = /type=recovery/.test(hs), linkErr = /error_code=/.test(hs);
   const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
   sb = createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, { auth: { persistSession: true, detectSessionInUrl: true } });
-  const { data } = await sb.auth.getSession();
-  user = data.session ? data.session.user : null;
+  let data = {}; try { ({ data } = await sb.auth.getSession()); } catch (e) { }
+  // hors connexion, un jeton expiré ne peut pas être renouvelé : la session enregistrée reste valable jusqu'au retour du réseau
+  user = data && data.session ? data.session.user : tokUser();
   // Lien « mot de passe oublié » : ouvrir directement la page du nouveau mot de passe
   if (recov && user) history.replaceState(null, '', location.pathname + '#/nouveau-mdp');
   else if (linkErr && !user) { authLinkErr = true; history.replaceState(null, '', location.pathname + '#/mot-de-passe'); }
   sb.auth.onAuthStateChange((ev, session) => {
     if (ev === 'PASSWORD_RECOVERY') { location.hash = '#/nouveau-mdp'; return; }
-    const u = session ? session.user : null;
+    const u = session ? session.user : ev === 'SIGNED_OUT' ? null : tokUser();
     if ((u && u.id) !== (user && user.id)) { user = u; local.set('qrocrine_last_user', u ? { id: u.id, email: u.email, user_metadata: u.user_metadata || {} } : null); loadProgress().then(route); }
   });
 }
@@ -345,11 +353,12 @@ function route() {
   if (!user && AUTH_ROUTES.includes(r)) return go('connexion');
   if (user && (!r || r === 'connexion' || r === 'inscription')) return go('accueil');
   applyScope();
-  if (user && !PARC && AUTH_ROUTES.includes(r)) { window.scrollTo(0, 0); return vParcours(); }
-  window.scrollTo(0, 0);
+  if (user && !PARC && AUTH_ROUTES.includes(r)) { toTop(); return vParcours(); }
+  toTop();
   ({ '': vLanding, connexion: vLogin, inscription: vSignup, 'mot-de-passe': vForgot, 'nouveau-mdp': vNewPass,
      accueil: vHome, cartes: vCards, dossiers: vCases, dossier: () => vCase(arg), profil: vProfile, examen: vExam, stats: vStats, outils: vTools, qcm: vQcm, signalements: vReports, parametres: vSettings }[r] || vLanding)();
   if (leave && user) leaveBar(leave);
+  fvClose();
   if (!r || r === 'accueil') instAuto(); else { clearTimeout(instTo); instClose(); }
 }
 let lbt; function leaveBar(L) {
@@ -361,6 +370,8 @@ let lbt; function leaveBar(L) {
   $('lbGo').onclick = () => { b.remove(); keepRetry = true; go('cartes'); }; $('lbX').onclick = close;
   clearTimeout(lbt); lbt = setTimeout(close, 6000);
 }
+function toTop() { try { window.scrollTo({ top: 0, left: 0, behavior: 'instant' }); } catch (e) { window.scrollTo(0, 0); } }
+if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 const go = r => { if (location.hash === '#/' + r) route(); else location.hash = '#/' + r; };
 window.addEventListener('hashchange', route);
 
@@ -383,7 +394,9 @@ function authForm(title, fields, btn, extra) {
   <h2>${title}</h2><form id="f">${fields}<button class="btn pri" type="submit" id="sub">${btn}</button></form><div class="msg" id="msg"></div>${extra || ''}</div>`;
 }
 const showMsg = (t, ok) => { const m = $('msg'); m.textContent = t; m.className = 'msg on ' + (ok ? 'ok' : 'err'); };
-const busy = b => { const s = $('sub'); if (s) s.disabled = b; };
+const busy = b => {
+  if (b && !DEMO && (!navigator.onLine || !sb)) { showMsg('Hors connexion : reconnecte-toi au réseau pour continuer.'); throw new Error('offline'); }
+  const s = $('sub'); if (s) s.disabled = b; };
 function frErr(e) {
   const m = (e && e.message || '').toLowerCase();
   if (m.includes('invalid login')) return 'E-mail ou mot de passe incorrect.';
@@ -543,7 +556,7 @@ const GBAK = 'qrocrine_cards_state_bak'; let gTimer = null;
 function startGarde(spe) {
   const pool = CARDS.filter(c => (c.s || 1) === 3 && (spe === 'all' || !spe || c.m === spe));
   if (!pool.length) return toast('Aucune carte ★★★ disponible');
-  const G = prefs().garde; clearInterval(gTimer); window.scrollTo(0, 0);
+  const G = prefs().garde; clearInterval(gTimer); toTop();
   app.innerHTML = `<div class="gintro"><div class="card gcard">
     <svg class="gmoon" viewBox="0 0 24 24" width="40" height="40" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
     <p class="gq">La nuit est longue, la série est courte. On y va ?</p>
@@ -559,7 +572,7 @@ function gardeGo(spe) {
   if (!cur.garde) local.set(GBAK, cur);
   const G = prefs().garde, ids = shuf(pool).slice(0, G.n).map(c => c.id);
   local.set('qrocrine_cards_state', Object.assign({}, cur, { retry: ids, rlab: 'Mode garde', pos: 0, garde: Date.now() + 36e5, gend: Date.now() + G.min * 60e3, gspe: spe || 'all' }));
-  keepRetry = true; if (location.hash === '#/cartes') { vCards(); window.scrollTo(0, 0); } else go('cartes');
+  keepRetry = true; if (location.hash === '#/cartes') { vCards(); toTop(); } else go('cartes');
 }
 function endGarde() {
   clearInterval(gTimer); const b = local.get(GBAK, null);
@@ -1099,6 +1112,7 @@ function bindCm(root) {
 let notes = {};
 const nkey = () => uk('qrocrine_notes'), qkey = () => uk('qrocrine_queue');
 function logJ(k, ok) { const L = local.get(uk('qrocrine_log'), []); L.push({ d: today(), ok: !!ok, k, t: Date.now() }); if (L.length > 5000) L.splice(0, L.length - 5000); local.set(uk('qrocrine_log'), L); }
+const rqkey = () => uk('qrocrine_rq');
 function enqueue(e) { const Q = local.get(qkey(), []), i = Q.findIndex(x => x.t === e.t && x.id === e.id); if (i >= 0) Q[i] = e; else Q.push(e); local.set(qkey(), Q); offUI(); }
 function pushOne(e) {
   if (e.t === 'p') return e.v ? sb.from('progress').upsert({ user_id: user.id, item_id: e.id, status: e.v, updated_at: e.at }) : sb.from('progress').delete().eq('user_id', user.id).eq('item_id', e.id);
@@ -1112,6 +1126,7 @@ let flushing = false;
 async function flushQueue() {
   if (DEMO || !user || !sb || flushing || !navigator.onLine) return; flushing = true;
   try {
+    for (const r of local.get(rqkey(), [])) { try { await sendReport(r.id, r.motif, r.body); local.set(rqkey(), local.get(rqkey(), []).filter(x => x.k !== r.k)); } catch (x) { break; } }
     const sent = [];
     for (const e of local.get(qkey(), [])) { try { const r = await pushOne(e); if (!(r && r.error)) sent.push(e.t + e.id + e.at); } catch (x) { } }
     local.set(qkey(), local.get(qkey(), []).filter(e => !sent.includes(e.t + e.id + e.at)));
@@ -1124,14 +1139,16 @@ async function saveNote(id, p) {
   await sendOrQueue({ t: 'n', id, fav: !!n.fav, body: n.body || '', at: new Date().toISOString() });
 }
 function offUI() {
-  let p = $('offp'); const pend = user && !DEMO ? local.get(qkey(), []).length : 0;
+  let p = $('offp'); const pend = user && !DEMO ? local.get(qkey(), []).length + local.get(rqkey(), []).length : 0;
   if (navigator.onLine && !pend) { if (p) p.remove(); return; }
-  if (!p) { p = document.createElement('div'); p.id = 'offp'; p.className = 'offp'; p.setAttribute('role', 'status'); document.body.appendChild(p); }
-  p.textContent = navigator.onLine ? 'Synchronisation en attente…' : 'Hors ligne — ta progression sera synchronisée';
+  if (!p) { p = document.createElement('span'); p.id = 'offp'; p.className = 'offp'; p.setAttribute('role', 'status');
+    const b = document.querySelector('.top .brand'); if (b) b.after(p); else document.body.appendChild(p); }
+  p.textContent = navigator.onLine ? 'Envoi en attente' : 'Hors connexion';
+  p.title = navigator.onLine ? 'Ta progression part dès que le serveur répond.' : 'Tout reste enregistré sur ce téléphone et part dès que le réseau revient.';
 }
 window.addEventListener('offline', offUI);
 window.addEventListener('online', async () => {
-  if (!DEMO && !sb) { try { await initBackend(); } catch (e) { } }
+  if (!DEMO && !sb) { try { await ibOnce(); } catch (e) { } }
   const had = local.get(qkey(), []).length; await flushQueue(); syncRun(false); offUI(); if (had && user) toast('Connexion rétablie — progression synchronisée');
 });
 
@@ -1157,7 +1174,10 @@ function bindTools(root) {
       if (!panel('r', `<label class="it-l" for="rm-${esc(id)}">Signaler une erreur sur cette question</label><select class="it-m" id="rm-${esc(id)}">${MOTIFS.map(m => `<option>${m}</option>`).join('')}</select><textarea class="it-in" maxlength="1500" aria-label="Précisions (facultatif)" placeholder="Précise si besoin : ce qui est faux, la bonne information, ta source… (facultatif)"></textarea><div class="it-a"><button type="button" class="btn pri it-s">Envoyer</button><button type="button" class="btn ghost it-c">Annuler</button></div>`)) return;
       const b = P.querySelector('.it-s');
       b.onclick = async () => {
-        if (!navigator.onLine) return toast('Hors ligne : envoie ton signalement une fois connecté');
+        if (!DEMO && (!navigator.onLine || !sb)) {
+          const R = local.get(rqkey(), []); R.push({ k: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), id, motif: P.querySelector('.it-m').value, body: P.querySelector('.it-in').value.trim() });
+          local.set(rqkey(), R); offUI(); P.hidden = true; return toast('Hors connexion : ton signalement partira dès que le réseau revient', 3200);
+        }
         b.disabled = true;
         try { await sendReport(id, P.querySelector('.it-m').value, P.querySelector('.it-in').value.trim()); P.hidden = true; toast('Merci, ton signalement a été envoyé', 3200); }
         catch (e) { b.disabled = false; toast('Envoi impossible, réessaie plus tard'); }
@@ -1409,7 +1429,7 @@ function exStart(cs0, cd0, cm0) {
   if (!cs0.length && !cd0.length && !cm0.length) return toast('Aucune question dans cette sélection');
   const lab = es.preset !== 'cu' ? pLab(es.preset) : `Examen personnalisé (${[cs0.length ? cs0.length + ' QROC' : '', cm0.length ? cm0.length + ' QCM' : '', cd0.length ? cd0.length + ' cas' : ''].filter(Boolean).join(' + ')})`;
   const E = { lab, items: cs0.map(c => ({ t: 'c', id: c.id })).concat(cm0.map(c => ({ t: 'm', id: c.id })), cd0.map(c => ({ t: 'd', id: c.id }))), ans: {}, flag: {}, marks: {}, start: Date.now(), dur: es.dur, cur: 0, phase: 'run', warned: false, nq: cs0.length, nm: cm0.length, nd: cd0.length };
-  local.set(exKey(), E); exRun(E); window.scrollTo(0, 0);
+  local.set(exKey(), E); exRun(E); toTop();
 }
 function exRun(E) {
   clearInterval(exTimer);
@@ -1442,7 +1462,7 @@ function exRun(E) {
   app.querySelectorAll('.exm').forEach(w => w.querySelectorAll('.mo').forEach(b => b.onclick = () => { const k = w.dataset.k, i = +b.dataset.i, a = Array.isArray(E.ans[k]) ? E.ans[k].slice() : [];
     const j = a.indexOf(i); if (j >= 0) a.splice(j, 1); else a.push(i); a.sort(); E.ans[k] = a; save(); b.classList.toggle('sel', a.includes(i)); b.setAttribute('aria-pressed', a.includes(i));
     const n = exAllKeys(E).filter(x => ansd(E, x)).length, pe = app.querySelector('.ex-p'); if (pe) pe.textContent = pe.textContent.replace(/\d+\/\d+ réponses/, `${n}/${exAllKeys(E).length} réponses`); }));
-  const goI = i => { save(); E.cur = i; save(); exRun(E); window.scrollTo(0, 0); };
+  const goI = i => { save(); E.cur = i; save(); exRun(E); toTop(); };
   $('exPv').onclick = () => goI(E.cur - 1); $('exNx').onclick = () => goI(E.cur + 1);
   $('exMk').onclick = () => { if (E.flag[E.cur]) delete E.flag[E.cur]; else E.flag[E.cur] = 1; save(); exRun(E); };
   $('exG').onclick = () => { $('exGr').hidden = !$('exGr').hidden; };
@@ -1467,7 +1487,7 @@ function exFinish(E, auto) {
   E.items.filter(it => it.t === 'd').forEach(it => { const c = CASES.find(x => x.id === it.id); if (!c) return; c.qs.forEach((q, j) => { const k = `d:${c.id}:${j}`; if (!q.o || !q.o.length || E.marks[k]) return; exMark(E, k, mExact(Array.isArray(E.ans[k]) ? E.ans[k] : [], q.c) ? 'ok' : 'ko'); }); });
   local.set(exKey(), E);
   if (auto) toast('Temps écoulé : l\'examen est terminé.', 4000);
-  exCorr(E); window.scrollTo(0, 0);
+  exCorr(E); toTop();
 }
 function exMark(E, k, v) {
   const prev = E.marks[k];
@@ -1533,7 +1553,7 @@ function exScore(E) {
 function exClose(E) {
   E.phase = 'done'; const S = exScore(E);
   const H = local.get(uk('qrocrine_exams'), []); H.push({ at: Date.now(), d: today(), lab: E.lab, note: S.note, n: S.all, ok: S.ok, used: (E.ended || Date.now()) - E.start }); local.set(uk('qrocrine_exams'), H.slice(-100));
-  local.set(exKey(), E); exDone(E); window.scrollTo(0, 0);
+  local.set(exKey(), E); exDone(E); toTop();
 }
 function exDone(E) {
   const S = exScore(E), f = n => n.toFixed(1).replace('.', ','), used = Math.round(((E.ended || Date.now()) - E.start) / 60000);
@@ -1552,7 +1572,7 @@ function exDone(E) {
    <div id="exE"></div>`;
   const e = $('exErr'); if (e) e.onclick = () => { if ($('exE').innerHTML) { $('exE').innerHTML = ''; return; } const L = exList(E, k => E.marks[k] !== 'ok', true); $('exE').innerHTML = `<div class="sect">Mes erreurs</div>${L.h}`; $('exE').scrollIntoView({ behavior: 'smooth' }); };
   const q = $('exQ'); if (q) q.onclick = () => { local.set('qrocrine_cards_state', Object.assign(local.get('qrocrine_cards_state', {}), { retry: koC, rlab: 'Erreurs de l\'examen', pos: 0 })); keepRetry = true; go('cartes'); };
-  $('exNew').onclick = () => { local.set(exKey(), null); exSetup(); window.scrollTo(0, 0); };
+  $('exNew').onclick = () => { local.set(exKey(), null); exSetup(); toTop(); };
 }
 
 /* ───────── Profil ───────── */
@@ -1715,7 +1735,7 @@ function vSettings() {
   let pcTo = null;
   $('pcS').querySelectorAll('button').forEach(b => b.onclick = () => { if (b.dataset.v === PARC) { $('pcC').classList.add('hidden'); return; } pcTo = b.dataset.v; $('pcCt').textContent = `Passer au parcours « ${PARC_LONG[pcTo]} » ? Ta progression est conservée.`; $('pcC').classList.remove('hidden'); });
   $('pcNo').onclick = () => $('pcC').classList.add('hidden');
-  $('pcYes').onclick = async () => { if (!pcTo) return; $('pcYes').disabled = true; await parcSet(pcTo); toast('Parcours : ' + PARC_LAB[pcTo]); vSettings(); window.scrollTo(0, 0); };
+  $('pcYes').onclick = async () => { if (!pcTo) return; $('pcYes').disabled = true; await parcSet(pcTo); toast('Parcours : ' + PARC_LAB[pcTo]); vSettings(); toTop(); };
   $('rdT').querySelectorAll('button').forEach(b => b.addEventListener('click', () => prefSet('th', b.dataset.v)));
   $('rdP').querySelectorAll('button').forEach(b => b.onclick = async () => { $('rdP').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); await fontSet(b.dataset.v); });
   const fz = $('fsOn'); if (fz) fz.onchange = () => fsToggle(fz.checked);
@@ -1876,6 +1896,56 @@ function vTools() {
   });
 }
 
+/* ───────── Fiches : ouvertes dans l'appli, même sans connexion ─────────
+   Sur iPhone, une appli installée ouvre les liens dans une fenêtre Safari à part, qui n'a pas les fichiers enregistrés.
+   La fiche s'ouvre donc ici : les PDF sont dessinés page par page (PDF.js), la page HTML s'affiche telle quelle. */
+const PDFJS = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/legacy/build/';
+let pdfLib = null;
+async function pdfLoad() {
+  if (pdfLib) return pdfLib;
+  const [L, W] = await Promise.all([import(PDFJS + 'pdf.min.mjs'), import(PDFJS + 'pdf.worker.min.mjs')]);
+  globalThis.pdfjsWorker = { WorkerMessageHandler: W.WorkerMessageHandler }; // lecture dans la page, sans fichier « worker » séparé
+  L.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.mjs';
+  return (pdfLib = L);
+}
+let fvPrev = null, fvDoc = null;
+function fvClose() { const o = $('fv'); if (!o) return; o.remove(); document.documentElement.classList.remove('fv-on'); document.removeEventListener('keydown', fvKey); if (fvDoc) { try { fvDoc.destroy(); } catch (e) { } fvDoc = null; } if (fvPrev && fvPrev.focus) fvPrev.focus({ preventScroll: true }); }
+function fvKey(e) { if (e.key === 'Escape') fvClose(); }
+async function fvOpen(href, title) {
+  fvClose(); fvPrev = document.activeElement;
+  const o = document.createElement('div'); o.id = 'fv'; o.className = 'fv'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true'); o.setAttribute('aria-label', title || 'Fiche');
+  o.innerHTML = `<div class="fv-h"><button type="button" class="fv-x" aria-label="Fermer la fiche">✕</button><b>${esc(title || 'Fiche')}</b></div><div class="fv-b" id="fvB"><div class="spin" role="status" aria-label="Chargement"></div></div>`;
+  document.body.appendChild(o); document.documentElement.classList.add('fv-on');
+  o.querySelector('.fv-x').onclick = fvClose; document.addEventListener('keydown', fvKey); o.querySelector('.fv-x').focus({ preventScroll: true });
+  const B = $('fvB');
+  if (!/\.pdf$/i.test(href)) { B.innerHTML = `<iframe class="fv-f" src="${esc(href)}" title="${esc(title || 'Fiche')}"></iframe>`; return; }
+  try {
+    const L = await pdfLoad(); if (!$('fv')) return;
+    const res = await fetch(href); if (!res.ok) throw new Error('fiche');
+    const doc = await L.getDocument({ data: new Uint8Array(await res.arrayBuffer()), isEvalSupported: false }).promise; if (!$('fv')) { doc.destroy(); return; }
+    fvDoc = doc; B.innerHTML = ''; B.classList.add('pdf');
+    const W = Math.min(B.clientWidth - 16, 900), dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    const io = new IntersectionObserver(es => es.forEach(en => { if (!en.isIntersecting) return; io.unobserve(en.target); drawPg(en.target); }), { root: B, rootMargin: '600px 0px' });
+    async function drawPg(c) {
+      try { const pg = await doc.getPage(+c.dataset.p), v0 = pg.getViewport({ scale: 1 }), v = pg.getViewport({ scale: (W / v0.width) * dpr });
+        c.width = Math.floor(v.width); c.height = Math.floor(v.height);
+        await pg.render({ canvasContext: c.getContext('2d'), viewport: v }).promise; c.classList.add('ok'); } catch (e) { }
+    }
+    const p1 = await doc.getPage(1), r = p1.getViewport({ scale: 1 });
+    for (let i = 1; i <= doc.numPages; i++) {
+      const c = document.createElement('canvas'); c.className = 'fv-p'; c.dataset.p = i; c.setAttribute('aria-label', `Page ${i} sur ${doc.numPages}`);
+      c.style.aspectRatio = `${r.width} / ${r.height}`; c.style.maxWidth = W + 'px'; B.appendChild(c); io.observe(c);
+    }
+  } catch (e) {
+    if (!$('fv')) return;
+    B.innerHTML = `<div class="card tile empty" style="margin:16px"><p style="margin:0">${navigator.onLine ? 'Cette fiche ne s\'affiche pas ici.' : 'Cette fiche n\'est pas encore enregistrée sur ce téléphone. Ouvre-la une fois avec du réseau : elle restera disponible ensuite.'}</p>${navigator.onLine ? `<div class="cta" style="justify-content:flex-start"><a class="btn pri" href="${esc(href)}" target="_blank" rel="noopener">Ouvrir la fiche</a></div>` : ''}</div>`;
+  }
+}
+document.addEventListener('click', e => {
+  const l = e.target.closest && e.target.closest('a.fiche[href]'); if (!l || e.metaKey || e.ctrlKey || e.shiftKey) return;
+  e.preventDefault(); e.stopPropagation(); fvOpen(l.getAttribute('href'), (l.textContent || '').trim());
+}, true);
+
 /* ───────── Installer l'appli : gratuit, sans App Store ni Play Store ─────────
    iPhone et iPad : Partager → Sur l'écran d'accueil → Ajouter (carte illustrée, montrée une fois, retrouvable dans Paramètres).
    Android et ordinateur : bouton « Installer » du navigateur (événement beforeinstallprompt). */
@@ -1912,7 +1982,7 @@ function instSheet() {
    ${ios ? `<ol class="inst-s"><li><span class="inst-i">${SVI.share}</span><span>${s1}</span></li>
      <li><span class="inst-i">${SVI.plus}</span><span>Choisis <b>Sur l'écran d'accueil</b>.<br><span class="muted sm">Fais défiler la liste vers le bas si besoin.</span></span></li>
      <li><span class="inst-i inst-t">Ajouter</span><span>Touche <b>Ajouter</b> en haut à droite.<br><span class="muted sm">Laisse « Ouvrir comme app web » activé s'il apparaît.</span></span></li></ol>
-     <div class="muted sm">Ensuite, ouvre QROCrine depuis sa nouvelle icône. Tu retrouves ces étapes dans Paramètres.</div>
+     <div class="muted sm">Ensuite, ouvre QROCrine depuis sa nouvelle icône et connecte-toi une fois, avec du réseau : l'appli garde ensuite ta session et tes questions, même hors connexion. Tu retrouves ces étapes dans Paramètres.</div>
      <div class="cta"><button class="btn" type="button" id="instL">Plus tard</button></div>`
    : `<div class="cta"><button class="btn pri big" type="button" id="instG">Installer</button><button class="btn" type="button" id="instL">Plus tard</button></div><div class="muted sm" style="margin-top:8px">Tu retrouves ce bouton dans Paramètres.</div>`}</div>`;
   instFocus = document.activeElement; document.body.appendChild(o);
@@ -1939,16 +2009,19 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || ['localho
   if (!sd) navigator.serviceWorker.ready.then(r => setTimeout(() => { if (r.active) r.active.postMessage({ type: 'warm' }); }, 8000)).catch(() => { });
 });
 (async () => {
-  const last = local.get('qrocrine_last_user', null);
-  try { await initBackend(); } catch (e) {
-    if (!DEMO && last) { user = last; }
-    else { app.innerHTML = '<div class="card auth"><h2>Connexion impossible</h2><p class="muted">Le serveur ne répond pas. Vérifie ta connexion internet puis recharge la page.</p></div>'; return; }
+  const last = local.get('qrocrine_last_user', null), saved = DEMO ? null : (tokUser() || (last && !navigator.onLine ? last : null));
+  // réseau lent ou absent : on n'attend pas le serveur si une session est déjà enregistrée sur l'appareil
+  try { await Promise.race([ibOnce(), new Promise((_, no) => setTimeout(() => no(new Error('lent')), saved ? 1500 : 12000))]); } catch (e) {
+    if (saved) user = user || saved;
+    else { app.innerHTML = '<div class="card auth"><h2>Connexion impossible</h2><p class="muted">Le serveur ne répond pas. Vérifie ta connexion internet puis réessaie.</p><div class="cta"><button class="btn pri" type="button" onclick="location.reload()">Réessayer</button></div></div>'; return; }
   }
-  if (!DEMO && !user && !navigator.onLine && last) user = last;
+  if (!DEMO && !user && saved) user = saved;
   if (!DEMO && user && user !== last) local.set('qrocrine_last_user', { id: user.id, email: user.email, user_metadata: user.user_metadata || {} });
   loadLocal(); prefRead(); route(); offUI();
   /* puis synchronisation en arrière-plan ; on redessine seulement les pages de bilan, sans bouger le défilement */
   const h0 = location.hash, u0 = user && user.id;
+  if (!DEMO && !sb) { try { await ibOnce(); } catch (e) { } }
+  if (u0 && !user) return route();
   try { await loadRemote(); } catch (e) { }
   prefRead();
   const ae = document.activeElement, typing = ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName);
