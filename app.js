@@ -47,14 +47,18 @@ let tt; function toast(t, ms) { const e = $('toast'); e.textContent = t; e.class
 const local = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } } };
 
 /* ───────── Backend : Supabase ou démo ───────── */
-let sb = null, user = null, progress = {};
+let sb = null, user = null, progress = {}, authLinkErr = false;
 const pkey = () => 'qrocrine_progress_' + (user ? user.id : 'anon');
 async function initBackend() {
   if (DEMO) { user = local.get('qrocrine_demo_user', null); return; }
+  const hs = location.hash + location.search, recov = /type=recovery/.test(hs), linkErr = /error_code=/.test(hs);
   const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
   sb = createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, { auth: { persistSession: true, detectSessionInUrl: true } });
   const { data } = await sb.auth.getSession();
   user = data.session ? data.session.user : null;
+  // Lien « mot de passe oublié » : ouvrir directement la page du nouveau mot de passe
+  if (recov && user) history.replaceState(null, '', location.pathname + '#/nouveau-mdp');
+  else if (linkErr && !user) { authLinkErr = true; history.replaceState(null, '', location.pathname + '#/mot-de-passe'); }
   sb.auth.onAuthStateChange((ev, session) => {
     if (ev === 'PASSWORD_RECOVERY') { location.hash = '#/nouveau-mdp'; return; }
     const u = session ? session.user : null;
@@ -265,6 +269,7 @@ function frErr(e) {
   if (m.includes('invalid login')) return 'E-mail ou mot de passe incorrect.';
   if (m.includes('email not confirmed')) return 'Confirme d\'abord ton adresse e-mail (lien reçu par mail).';
   if (m.includes('already registered') || m.includes('already been registered')) return 'Un compte existe déjà avec cet e-mail.';
+  if (m.includes('different from the old')) return 'Choisis un mot de passe différent de l\'ancien.';
   if (m.includes('password')) return 'Mot de passe trop court (au moins 6 caractères).';
   if (m.includes('rate')) return 'Trop de tentatives : réessaie dans quelques minutes.';
   return 'Une erreur est survenue : ' + (e && e.message || 'inconnue');
@@ -309,6 +314,7 @@ function vSignup() {
 function vForgot() {
   app.innerHTML = authForm('Mot de passe oublié', `<label for="em">E-mail du compte</label><input type="email" id="em" required>`, 'Recevoir un lien',
     `<div class="alt"><a href="#/connexion">Retour à la connexion</a></div>`);
+  if (authLinkErr) { authLinkErr = false; showMsg('Ce lien a expiré ou a déjà servi. Demande un nouveau lien ci-dessous.'); }
   $('f').onsubmit = async e => {
     e.preventDefault(); if (DEMO) return showMsg('Indisponible en mode démo.');
     busy(true); const { error } = await sb.auth.resetPasswordForEmail($('em').value.trim(), { redirectTo: location.origin + location.pathname });
@@ -318,7 +324,9 @@ function vForgot() {
 function vNewPass() {
   app.innerHTML = authForm('Nouveau mot de passe', `<label for="pw">Nouveau mot de passe</label><input type="password" id="pw" minlength="6" required>`, 'Enregistrer');
   $('f').onsubmit = async e => {
-    e.preventDefault(); if (DEMO) return; busy(true);
+    e.preventDefault(); if (DEMO) return;
+    if (!user) return showMsg('Ouvre d\'abord le lien reçu par e-mail, ou demande-en un nouveau depuis « Mot de passe oublié ».');
+    busy(true);
     const { error } = await sb.auth.updateUser({ password: $('pw').value }); busy(false);
     if (error) return showMsg(frErr(error)); toast('Mot de passe modifié'); go('accueil');
   };
