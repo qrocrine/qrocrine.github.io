@@ -174,10 +174,14 @@ async function initBackend() {
     if ((u && u.id) !== (user && user.id)) { user = u; local.set('qrocrine_last_user', u ? { id: u.id, email: u.email, user_metadata: u.user_metadata || {} } : null); loadProgress().then(route); }
   });
 }
-async function loadProgress() {
+async function loadProgress() { loadLocal(); await loadRemote(); }
+/* progression enregistrée sur l'appareil : affichage immédiat, sans attendre le réseau */
+function loadLocal() {
   progress = user ? local.get(pkey(), {}) : {};
   notes = user ? local.get(nkey(), {}) : {};
   ADMIN = !!user && (DEMO ? TEST : !!local.get(uk('qrocrine_admin'), false));
+}
+async function loadRemote() {
   if (user && !DEMO && sb && navigator.onLine) sb.rpc('is_admin').then(r => { if (r && !r.error) { ADMIN = !!r.data; local.set(uk('qrocrine_admin'), ADMIN); } }).catch(() => { });
   if (!user || DEMO || !sb || !navigator.onLine) return;
   try { const { data } = await sb.auth.getUser(); if (data && data.user && user && data.user.id === user.id) user = data.user; } catch (e) { }
@@ -1859,5 +1863,18 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || ['localho
   }
   if (!DEMO && !user && !navigator.onLine && last) user = last;
   if (!DEMO && user && user !== last) local.set('qrocrine_last_user', { id: user.id, email: user.email, user_metadata: user.user_metadata || {} });
-  await loadProgress(); prefRead(); route(); offUI();
+  loadLocal(); prefRead(); route(); offUI();
+  /* puis synchronisation en arrière-plan ; on redessine seulement les pages de bilan, sans bouger le défilement */
+  const h0 = location.hash, u0 = user && user.id;
+  try { await loadRemote(); } catch (e) { }
+  prefRead();
+  const ae = document.activeElement, typing = ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName);
+  if (user && user.id === u0 && location.hash === h0 && !typing && /^#?\/?(accueil|stats|profil|dossiers)?$/.test(location.hash)) { const y = scrollY; route(); window.scrollTo(0, y); }
 })();
+/* Nouvelle version du site ou des questions : proposée, jamais imposée en pleine révision */
+if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => {
+  if (!e.data || e.data.type !== 'update' || $('upd')) return;
+  const b = document.createElement('div'); b.id = 'upd'; b.className = 'card upd'; b.setAttribute('role', 'status');
+  b.innerHTML = '<span>Une mise à jour de QROCrine est prête.</span><button class="btn pri" type="button" id="updGo">Actualiser</button><button class="btn" type="button" id="updX" aria-label="Plus tard">Plus tard</button>';
+  document.body.appendChild(b); $('updGo').onclick = () => location.reload(); $('updX').onclick = () => b.remove();
+});

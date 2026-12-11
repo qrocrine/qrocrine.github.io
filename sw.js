@@ -1,10 +1,12 @@
-/* QROCrine — service worker : révision hors ligne.
-   Pages et scripts du site : réseau d'abord (les nouvelles versions arrivent tout de suite), copie locale si hors ligne.
-   Images, polices et bibliothèque Supabase : copie locale d'abord.
-   Les appels à la base Supabase ne sont jamais mis en cache. Changer CACHE à chaque mise à jour majeure. */
-const CACHE = 'qrocrine-v2';
-const SHELL = ['./', 'index.html', 'app.js', 'data.js', 'config.js', 'logo.svg', 'icon.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'favicon-32.png', 'manifest.webmanifest'];
-const CDN = ['cdn.jsdelivr.net', 'fonts.googleapis.com', 'fonts.gstatic.com'];
+/* QROCrine — service worker : révision hors ligne et mises à jour.
+   Page, app.js, config.js : réseau d'abord (vérification rapide auprès du serveur), copie locale si le réseau tarde ou manque.
+   data.js (les questions, le plus gros fichier) : copie locale tout de suite, vérification en arrière-plan ;
+   si les questions ont changé, la page propose « Actualiser ».
+   Polices, images et bibliothèque Supabase : copie locale d'abord. Les appels à la base Supabase ne passent jamais par le cache. */
+const CACHE = 'qrocrine-v3';
+const SHELL = ['./', 'app.js', 'data.js', 'config.js', 'logo.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'favicon-32.png', 'manifest.webmanifest',
+  'fonts/carlito-latin-400-normal.woff2', 'fonts/carlito-latin-700-normal.woff2', 'fonts/sora-latin-700-normal.woff2'];
+const CDN = ['cdn.jsdelivr.net'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => Promise.all(SHELL.map(u => c.add(new Request(u, { cache: 'reload' })).catch(() => { })))).then(() => self.skipWaiting()));
@@ -12,17 +14,28 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
-async function networkFirst(req) {
-  const c = await caches.open(CACHE);
-  try {
-    const r = await fetch(req);
-    if (r && r.ok) c.put(req, r.clone());
+const keyOf = req => { const u = new URL(req.url); u.search = ''; u.hash = ''; return req.mode === 'navigate' || u.pathname.endsWith('/index.html') ? new URL('./', self.registration.scope).href : u.href; };
+async function networkFirst(req, wait) {
+  const c = await caches.open(CACHE), k = keyOf(req);
+  const net = fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' }).then(r => { if (r && r.ok) c.put(k, r.clone()); return r; });
+  const hit = await c.match(k);
+  if (!hit) return net;
+  return new Promise(res => {
+    const t = setTimeout(() => res(hit), wait);
+    net.then(r => { clearTimeout(t); res(r && r.ok ? r : hit); }, () => { clearTimeout(t); res(hit); });
+  });
+}
+async function staleRevalidate(req, e) {
+  const c = await caches.open(CACHE), k = keyOf(req), hit = await c.match(k);
+  const net = fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' }).then(async r => {
+    if (!r || !r.ok) return r;
+    const old = hit && (hit.headers.get('etag') || hit.headers.get('last-modified')), neu = r.headers.get('etag') || r.headers.get('last-modified');
+    await c.put(k, r.clone());
+    if (hit && old !== neu) (await self.clients.matchAll({ type: 'window' })).forEach(cl => cl.postMessage({ type: 'update' }));
     return r;
-  } catch (e) {
-    const hit = await c.match(req, { ignoreSearch: true }) || (req.mode === 'navigate' ? await c.match('index.html') || await c.match('./') : null);
-    if (hit) return hit;
-    throw e;
-  }
+  });
+  if (hit) { e.waitUntil(net.catch(() => { })); return hit; }
+  return net;
 }
 async function cacheFirst(req) {
   const c = await caches.open(CACHE), hit = await c.match(req);
@@ -35,7 +48,8 @@ self.addEventListener('fetch', e => {
   const req = e.request; if (req.method !== 'GET') return;
   const u = new URL(req.url);
   if (u.origin === location.origin) {
-    if (req.mode === 'navigate' || /\.(html|js|json)$/.test(u.pathname) || u.pathname.endsWith('/')) e.respondWith(networkFirst(req));
+    if (u.pathname.endsWith('/data.js')) e.respondWith(staleRevalidate(req, e));
+    else if (req.mode === 'navigate' || /\.(html|js|json|webmanifest)$/.test(u.pathname) || u.pathname.endsWith('/')) e.respondWith(networkFirst(req, req.mode === 'navigate' ? 3500 : 4000));
     else e.respondWith(cacheFirst(req));
   } else if (CDN.includes(u.hostname)) e.respondWith(cacheFirst(req));
 });
