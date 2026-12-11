@@ -1909,16 +1909,16 @@ async function pdfLoad() {
   return (pdfLib = L);
 }
 let fvPrev = null, fvDoc = null;
-function fvClose() { const o = $('fv'); if (!o) return; o.remove(); document.documentElement.classList.remove('fv-on'); document.removeEventListener('keydown', fvKey); if (fvDoc) { try { fvDoc.destroy(); } catch (e) { } fvDoc = null; } if (fvPrev && fvPrev.focus) fvPrev.focus({ preventScroll: true }); }
+function fvClose() { const o = $('fv'); if (!o) return; o.remove(); document.documentElement.classList.remove('fiv-on'); document.removeEventListener('keydown', fvKey); if (fvDoc) { try { fvDoc.destroy(); } catch (e) { } fvDoc = null; } if (fvPrev && fvPrev.focus) fvPrev.focus({ preventScroll: true }); }
 function fvKey(e) { if (e.key === 'Escape') fvClose(); }
 async function fvOpen(href, title) {
   fvClose(); fvPrev = document.activeElement;
-  const o = document.createElement('div'); o.id = 'fv'; o.className = 'fv'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true'); o.setAttribute('aria-label', title || 'Fiche');
-  o.innerHTML = `<div class="fv-h"><button type="button" class="fv-x" aria-label="Fermer la fiche">✕</button><b>${esc(title || 'Fiche')}</b><span class="fv-z" hidden><button type="button" data-z="-1" aria-label="Réduire">−</button><button type="button" data-z="1" aria-label="Agrandir">+</button></span></div><div class="fv-b" id="fvB"><div class="spin" role="status" aria-label="Chargement"></div></div>`;
-  document.body.appendChild(o); document.documentElement.classList.add('fv-on');
-  o.querySelector('.fv-x').onclick = fvClose; document.addEventListener('keydown', fvKey); o.querySelector('.fv-x').focus({ preventScroll: true });
+  const o = document.createElement('div'); o.id = 'fv'; o.className = 'fiv'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true'); o.setAttribute('aria-label', title || 'Fiche');
+  o.innerHTML = `<div class="fiv-h"><button type="button" class="fiv-x" aria-label="Fermer la fiche">✕</button><b>${esc(title || 'Fiche')}</b><span class="fiv-z" hidden><button type="button" data-z="-1" aria-label="Réduire">−</button><button type="button" data-z="1" aria-label="Agrandir">+</button></span></div><div class="fiv-b" id="fvB"><div class="spin" role="status" aria-label="Chargement"></div></div>`;
+  document.body.appendChild(o); document.documentElement.classList.add('fiv-on');
+  o.querySelector('.fiv-x').onclick = fvClose; document.addEventListener('keydown', fvKey); o.querySelector('.fiv-x').focus({ preventScroll: true });
   const B = $('fvB');
-  if (!/\.pdf$/i.test(href)) { B.innerHTML = `<iframe class="fv-f" src="${esc(href)}" title="${esc(title || 'Fiche')}"></iframe>`; return; }
+  if (!/\.pdf$/i.test(href)) { B.innerHTML = `<iframe class="fiv-f" src="${esc(href)}" title="${esc(title || 'Fiche')}"></iframe>`; return; }
   try {
     const L = await pdfLoad(); if (!$('fv')) return;
     const res = await fetch(href); if (!res.ok) throw new Error('fiche');
@@ -1935,10 +1935,10 @@ async function fvOpen(href, title) {
     }
     const p1 = await doc.getPage(1), r = p1.getViewport({ scale: 1 });
     for (let i = 1; i <= doc.numPages; i++) {
-      const c = document.createElement('canvas'); c.className = 'fv-p'; c.dataset.p = i; c.setAttribute('aria-label', `Page ${i} sur ${doc.numPages}`);
+      const c = document.createElement('canvas'); c.className = 'fiv-p'; c.dataset.p = i; c.setAttribute('aria-label', `Page ${i} sur ${doc.numPages}`);
       c.style.aspectRatio = `${r.width} / ${r.height}`; c.style.width = W + 'px'; B.appendChild(c); io.observe(c);
     }
-    const zb = o.querySelector('.fv-z'); zb.hidden = false;
+    const zb = o.querySelector('.fiv-z'); zb.hidden = false;
     const zUp = () => { zb.children[0].disabled = zi === 0; zb.children[1].disabled = zi === ZS.length - 1; };
     zUp(); zb.onclick = e => { const b = e.target.closest('[data-z]'); if (!b) return; const n = Math.max(0, Math.min(ZS.length - 1, zi + +b.dataset.z)); if (n === zi) return;
       const cx = (B.scrollLeft + B.clientWidth / 2) / B.scrollWidth, cy = (B.scrollTop + B.clientHeight / 2) / B.scrollHeight; zi = n; zUp();
