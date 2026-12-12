@@ -4,7 +4,7 @@
    si les questions ont changé, la page propose « Actualiser ».
    Fiches : réseau d'abord, copie locale hors connexion. Polices, images et bibliothèque Supabase : copie locale d'abord.
    Appli installée : les fiches et figures citées dans data.js sont gardées sur l'appareil (« warm »), pour réviser sans connexion. Les appels à la base Supabase ne passent jamais par le cache. */
-const CACHE = 'qrocrine-v46';
+const CACHE = 'qrocrine-v47';
 // Fichiers qui changent rarement (fiches, figures, polices, bibliothèques) : cache durable, gardé d'une version du site à l'autre,
 // pour ne pas tout retélécharger à chaque mise à jour.
 const FILES = 'qrocrine-files-v1';
@@ -86,6 +86,7 @@ self.addEventListener('fetch', e => {
   const req = e.request; if (req.method !== 'GET') return;
   const u = new URL(req.url);
   if (u.origin === location.origin) {
+    if (u.pathname.includes('/video/')) return; // guide vidéo : lu en ligne, jamais gardé dans le cache
     if (u.pathname.endsWith('/data.js')) e.respondWith(staleRevalidate(req, e));
     else if (u.pathname.includes('/fiches/')) e.respondWith(networkFirst(req, 4000, FILES));
     else if (req.mode === 'navigate' || /\.(html|js|json|webmanifest)$/.test(u.pathname) || u.pathname.endsWith('/')) e.respondWith(networkFirst(req, req.mode === 'navigate' ? 3500 : 4000));

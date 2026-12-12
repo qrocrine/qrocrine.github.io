@@ -399,7 +399,7 @@ function route() {
   if (user && !PARC && AUTH_ROUTES.includes(r)) { toTop(); return vParcours(); }
   toTop();
   ({ '': vLanding, connexion: vLogin, inscription: vSignup, 'mot-de-passe': vForgot, 'nouveau-mdp': vNewPass,
-     accueil: vHome, cartes: vCards, dossiers: vCases, dossier: () => vCase(arg), profil: vProfile, examen: vExam, stats: vStats, outils: vTools, qcm: vQcm, signalements: vReports, parametres: vSettings, passeport: vPass }[r] || vLanding)();
+     accueil: vHome, cartes: vCards, dossiers: vCases, dossier: () => vCase(arg), profil: vProfile, examen: vExam, stats: vStats, outils: vTools, qcm: vQcm, signalements: vReports, parametres: vSettings, passeport: vPass, guide: vGuide }[r] || vLanding)();
   if (leave && user) leaveBar(leave);
   fvClose();
   if (!r || r === 'accueil') instAuto(); else { clearTimeout(instTo); instClose(); }
@@ -423,7 +423,8 @@ function vLanding() {
   app.innerHTML = `<section class="hero"><img src="logo.svg" alt="Logo QROCrine">
   <div class="wm"><b>QROC</b><span>rine</span></div><div class="slogan">Endocrino · Diabéto</div>
   <p>Révision en endocrinologie-diabétologie : ${CARDS.length} QROC, ${QCMS.length} QCM et ${CASES.length} dossiers cliniques, avec ta progression personnelle sur téléphone et ordinateur.</p>
-  <div class="cta"><a class="btn pri big" href="#/inscription">Créer mon compte</a><a class="btn big" href="#/connexion">Se connecter</a></div></section>
+  <div class="cta"><a class="btn pri big" href="#/inscription">Créer mon compte</a><a class="btn big" href="#/connexion">Se connecter</a></div>
+  <div class="cta" style="margin-top:10px"><a class="btn" href="#/guide">▶ Voir le guide vidéo</a></div></section>
   <div class="feats">
    <div class="card feat"><div class="ico">🍪</div><b>Des QROC à croquer</b><span>Une notion par carte, réponse détaillée et source. Rangées par cours du programme.</span></div>
    <div class="card feat"><div class="ico">✅</div><b>Des QCM corrigés</b><span>Réponses cochées puis corrigées tout de suite, avec explication, isolés ou sur cas clinique.</span></div>
@@ -431,6 +432,13 @@ function vLanding() {
    <div class="card feat"><div class="ico">📈</div><b>Ta progression</b><span>Chaque compte garde ses cartes sues et à revoir, synchronisées entre tes appareils.</span></div>
   </div>
   <div class="card free">Gratuit, sans publicité, sans but lucratif : pour le partage de la science entre collègues.</div>`;
+}
+function vGuide() {
+  app.innerHTML = `<a class="back" href="${user ? '#/profil' : '#/'}">← ${user ? 'Profil' : 'Accueil'}</a><h2>Guide vidéo</h2>
+  <p class="muted" style="margin-top:-4px">Tout QROCrine en 4 minutes : inscription, QROC, QCM, fiches, dossiers, mode garde, examen blanc, appli sur téléphone et raccourcis clavier.</p>
+  <div class="card gvid"><video id="gVid" controls playsinline preload="metadata" poster="video/qrocrine-guide.jpg" src="video/qrocrine-guide.mp4">Ton navigateur ne lit pas cette vidéo. Tu peux la télécharger avec le bouton ci-dessous.</video></div>
+  ${navigator.onLine === false ? '<div class="muted" style="margin-top:10px">La vidéo demande une connexion internet.</div>' : ''}
+  <div class="cta" style="margin-top:14px"><a class="btn" href="video/qrocrine-guide.mp4" download="QROCrine-guide-video.mp4">Télécharger la vidéo (31 Mo)</a></div>`;
 }
 function authForm(title, fields, btn, extra) {
   return `<div class="card auth">${DEMO ? '<div class="demo">Mode démo : aucun serveur n\'est encore branché. Ton compte et ta progression restent sur cet appareil.</div>' : ''}
@@ -1744,7 +1752,7 @@ function vProfile() {
   app.innerHTML = `<h2>Mon profil</h2><div class="card tile">
    <div><b>${esc(drName())}</b><div class="muted">${esc(user.email || '')}</div></div>
    <div class="legend"><span><b>${cc.ok}</b> QROC sues</span><span><b>${cc.ko}</b> à revoir</span><span><b>${dc.ok}</b> questions de dossiers réussies</span></div>
-   <div class="cta" style="justify-content:flex-start"><a class="btn pri" href="#/parametres">Paramètres</a><a class="btn" href="#/passeport">Mon parcours · badges</a><a class="btn" href="#/stats">Tableau de bord</a><a class="btn" href="#/examen">Examen blanc</a></div></div>
+   <div class="cta" style="justify-content:flex-start"><a class="btn pri" href="#/parametres">Paramètres</a><a class="btn" href="#/passeport">Mon parcours · badges</a><a class="btn" href="#/stats">Tableau de bord</a><a class="btn" href="#/examen">Examen blanc</a><a class="btn" href="#/guide">▶ Guide vidéo</a></div></div>
    <div class="sect">Planning jusqu'à l'examen</div><div class="card tile">
    <label class="sw"><input type="checkbox" id="plOn"${P.on ? ' checked' : ''}> <span><b>Activer mon planning</b><br><span class="muted">Indique la date de ton examen : le site répartit les cours qui restent à travailler jour par jour, et garde les 7 derniers jours pour la révision globale.</span></span></label>
    <div id="plF"${P.on ? '' : ' hidden'}>
