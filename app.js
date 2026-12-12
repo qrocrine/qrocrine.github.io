@@ -20,7 +20,6 @@ const THEMES = { endo: ['Puberté et croissance', 'Hypophyse', 'Thyroïde', 'Sur
   diab: ['Urgences métaboliques', 'Hypoglycémies', 'Formes particulières de diabète', 'Étiopathogénie du diabète de type 1', 'Diabète de type 1 au quotidien', 'Diabète de type 2 : prise en charge', 'Complications chroniques', 'Pied diabétique', 'Obésité et risque cardio-métabolique', 'Diabète et grossesse', 'Diabète, ménopause et contraception', 'Situations particulières'] };
 const thOrd = c => (c.m === 'endo' ? 0 : 100) + Math.max(0, THEMES[c.m].indexOf(c.th));
 CASES.forEach((c, i) => c._o = i); CASES.sort((a, b) => thOrd(a) - thOrd(b) || a._o - b._o);
-const STARS = n => '★'.repeat(n || 1) + '<span class="off">' + '★'.repeat(3 - (n || 1)) + '</span>';
 const qhtml = t => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>');
 
 const $ = id => document.getElementById(id);
@@ -322,7 +321,7 @@ const CHEERS = n => [`${n} bonnes réponses d'affilée. Enchaîne tant que c'est
   `${n} bonnes réponses de suite. C'est le moment de pousser un peu plus loin.`, `${n} sans faute. La régularité paie, garde ce rythme.`][(n / 10 - 1) % 4];
 function selCards(s) {
   const due = s.status === 'due' ? dueSet() : null;
-  return CARDS.filter(c => (s.spe === 'all' || c.m === s.spe) && (s.year === 'all' || c.y === +s.year) && (!s.cours.length || s.cours.includes(c.k)) && (s.star === 'all' || (c.s || 1) >= +s.star)
+  return CARDS.filter(c => (s.spe === 'all' || c.m === s.spe) && (s.year === 'all' || c.y === +s.year) && (!s.cours.length || s.cours.includes(c.k))
     && (s.status === 'all' || (s.status === 'due' ? due.has(c.id) : s.status === 'fav' ? !!(notes[c.id] && notes[c.id].fav) : s.status === 'new' ? !progress[c.id] : progress[c.id] === s.status)));
 }
 /* ───────── Parcours : examen de 1re année (endo ou diabéto) ou DEMS ───────── */
@@ -426,7 +425,7 @@ function vLanding() {
   <p>Révision en endocrinologie-diabétologie : ${CARDS.length} QROC, ${QCMS.length} QCM et ${CASES.length} dossiers cliniques, avec ta progression personnelle sur téléphone et ordinateur.</p>
   <div class="cta"><a class="btn pri big" href="#/inscription">Créer mon compte</a><a class="btn big" href="#/connexion">Se connecter</a></div></section>
   <div class="feats">
-   <div class="card feat"><div class="ico">🍪</div><b>Des QROC à croquer</b><span>Une notion par carte, réponse détaillée et source. Rangées par cours du programme, avec une priorité de 1 à 3 étoiles.</span></div>
+   <div class="card feat"><div class="ico">🍪</div><b>Des QROC à croquer</b><span>Une notion par carte, réponse détaillée et source. Rangées par cours du programme.</span></div>
    <div class="card feat"><div class="ico">✅</div><b>Des QCM corrigés</b><span>Réponses cochées puis corrigées tout de suite, avec explication, isolés ou sur cas clinique.</span></div>
    <div class="card feat"><div class="ico">🩺</div><b>Des dossiers cliniques</b><span>Des cas cliniques corrigés pas à pas, classés par grands thèmes.</span></div>
    <div class="card feat"><div class="ico">📈</div><b>Ta progression</b><span>Chaque compte garde ses cartes sues et à revoir, synchronisées entre tes appareils.</span></div>
@@ -598,20 +597,20 @@ function vHome() {
 const GBAK = 'qrocrine_cards_state_bak'; let gTimer = null;
 /* Écran d'accueil du mode garde : le chrono ne démarre qu'au bouton « On y va » */
 function startGarde(spe) {
-  const pool = CARDS.filter(c => (c.s || 1) === 3 && (spe === 'all' || !spe || c.m === spe));
-  if (!pool.length) return toast('Aucune carte ★★★ disponible');
+  const pool = CARDS.filter(c => spe === 'all' || !spe || c.m === spe);
+  if (!pool.length) return toast('Aucune carte disponible');
   const G = prefs().garde; clearInterval(gTimer); toTop();
   app.innerHTML = `<div class="gintro"><div class="card gcard">
     <svg class="gmoon" viewBox="0 0 24 24" width="40" height="40" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
     <p class="gq">La nuit est longue, la série est courte. On y va ?</p>
-    <p class="muted gm">${G.n} questions ★★★ · ${G.min} minutes</p>
+    <p class="muted gm">${G.n} questions · ${G.min} minutes</p>
     <button class="btn pri big" type="button" id="gStart">On y va</button>
     <button class="gback" type="button" id="gBack">Retour</button></div></div>`;
   $('gStart').onclick = () => gardeGo(spe); $('gBack').onclick = () => route();
   $('gStart').focus({ preventScroll: true });
 }
 function gardeGo(spe) {
-  const pool = CARDS.filter(c => (c.s || 1) === 3 && (spe === 'all' || !spe || c.m === spe));
+  const pool = CARDS.filter(c => spe === 'all' || !spe || c.m === spe);
   const cur = local.get('qrocrine_cards_state', {}) || {};
   if (!cur.garde) local.set(GBAK, cur);
   const G = prefs().garde, ids = shuf(pool).slice(0, G.n).map(c => c.id);
@@ -642,14 +641,14 @@ function gardeTick() {
 /* ───────── Question du jour ───────── */
 const algDate = () => { try { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Algiers', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()); } catch (e) { return today(); } };
 function qdjPick() {
-  const pool = CARDS.filter(c => (c.s || 1) === 3).sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0); if (!pool.length) return null;
+  const pool = CARDS.slice().sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0); if (!pool.length) return null;
   let h = 2166136261; const str = 'qrocrine:' + algDate() + (scoped() ? ':' + PARC : ''); for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
   return pool[(h >>> 0) % pool.length];
 }
 function qdjCard() {
   const c = qdjPick(); if (!c) return '';
   const st = local.get(uk('qrocrine_qdj'), {}), j = st.d === algDate() && (!st.id || st.id === c.id) ? st.v : null, m = MODS[c.m];
-  return `<div class="card tile qdj" id="qdj" style="--c:${m[1]};margin-top:14px"><div class="qdj-h"><h3>Question du jour</h3><span class="muted">${STARS(c.s)} · ${m[0]} · ${esc(c.cn)}</span></div>
+  return `<div class="card tile qdj" id="qdj" style="--c:${m[1]};margin-top:14px"><div class="qdj-h"><h3>Question du jour</h3><span class="muted">${m[0]} · ${esc(c.cn)}</span></div>
    <div class="qtext">${qhtml(c.q)}</div>
    <div class="qdj-a" hidden><div class="ans">${fmt(c.a)}</div>${figBtns(c, 'a', true)}${c.src ? `<div class="src">${esc(c.src)}</div>` : ''}${fiBtn(c)}
     <div class="judge"><button class="j-ok${j === 'ok' ? ' on' : ''}" id="qdjOk">✓ Je savais</button><button class="j-ko${j === 'ko' ? ' on' : ''}" id="qdjKo">✗ À revoir</button></div></div>
@@ -681,7 +680,7 @@ function vCards() {
   <div class="ctrl"><select id="fYear" aria-label="Année"${scoped() ? ' hidden' : ''}><option value="all">Toutes les années</option><option value="1">1re année</option><option value="2">2e année</option></select>
    <button type="button" class="sel" id="fCours" aria-label="Cours"></button></div>
   <div class="card cpanel" id="cPanel" hidden></div>
-  <div class="ctrl"><select id="fStar" aria-label="Priorité"><option value="all">Toutes les priorités</option><option value="3">★★★ seulement</option><option value="2">★★ et ★★★</option></select>
+  <div class="ctrl">
    <select id="fStatus" aria-label="Statut"><option value="all">Toutes les cartes</option><option value="new">Jamais vues</option><option value="ko">À revoir</option><option value="ok">Sues</option><option value="fav">Favoris</option>${srsOn() ? '<option value="due">À revoir aujourd\'hui</option>' : ''}</select>
    <select id="fLen" aria-label="Longueur de la série">${lenOpts(cs.len, 1)}</select></div>
   <div class="ctrl"><input type="search" id="fSearch" aria-label="Rechercher dans les QROC" placeholder="Rechercher (ex. Kallmann, FIB-4, finérénone)">
@@ -692,7 +691,6 @@ function vCards() {
   document.querySelectorAll('#chips .chip').forEach(b => b.onclick = () => { cs.spe = b.dataset.v; document.querySelectorAll('#chips .chip').forEach(x => x.classList.toggle('on', x === b)); themes(); refilter(); });
   $('fYear').value = cs.year; $('fYear').onchange = e => { cs.year = e.target.value; themes(); refilter(); };
   $('fCours').onclick = () => { const pn = $('cPanel'); pn.hidden = !pn.hidden; if (!pn.hidden) coursPanel(); };
-  $('fStar').value = cs.star || 'all'; $('fStar').onchange = e => { cs.star = e.target.value; refilter(); };
   $('fStatus').value = cs.status; $('fStatus').onchange = e => { cs.status = e.target.value; refilter(); };
   $('fLen').onchange = e => { cs.len = e.target.value; refilter(); }; fBind('fBtn', 'fPan'); kbBind();
   document.querySelectorAll('.stat[data-st]').forEach(t => t.onclick = () => { cs.status = cs.status === t.dataset.st ? 'all' : t.dataset.st; $('fStatus').value = cs.status; refilter(); });
@@ -744,7 +742,7 @@ function refilter() { cs.pos = 0; cs.ser = null; cs.retry = null; cs.rlab = null
 function render() {
   if (!$('stage')) return;
   local.set('qrocrine_cards_state', Object.assign({}, cs, { q: '' }));
-  fCount('fBtn', (cs.spe !== 'all') + (cs.year !== 'all') + (cs.cours.length ? 1 : 0) + (cs.star !== 'all') + (cs.status !== 'all') + (+cs.len > 0) + (cs.q ? 1 : 0) + (cs.shuffle ? 1 : 0));
+  fCount('fBtn', (cs.spe !== 'all') + (cs.year !== 'all') + (cs.cours.length ? 1 : 0) + (cs.status !== 'all') + (+cs.len > 0) + (cs.q ? 1 : 0) + (cs.shuffle ? 1 : 0));
   document.querySelectorAll('.stat[data-st]').forEach(t => t.classList.toggle('on', t.dataset.st === cs.status));
   const b = counts(baseCards().map(c => c.id)); $('sOk').textContent = b.ok; $('sKo').textContent = b.ko; $('sNew').textContent = b.n - b.ok - b.ko;
   const n = list.length, lc = counts(list.map(c => c.id));
@@ -757,7 +755,7 @@ function render() {
   if (!n && !(done && Object.keys(sess).length)) { st.innerHTML = '<div class="card qcard end"><h2>Aucune carte</h2><p class="muted">Aucune carte ne correspond à ces filtres.</p></div>'; return; }
   if (done) {
     const ids = Object.keys(sess), sk = ids.filter(id => sess[id] === 'ko'), so = ids.length - sk.length, pct = ids.length ? Math.round(so / ids.length * 100) : 0;
-    const adv = !ids.length ? '' : pct >= 80 ? 'Très solide. Passe à un autre cours, ou resserre sur les ★★★.' : pct >= 50 ? 'Bonne base. Reprends tes erreurs maintenant, tant qu\'elles sont fraîches.' : 'Ces notions demandent une relecture : refais tes erreurs, puis relis les réponses détaillées.';
+    const adv = !ids.length ? '' : pct >= 80 ? 'Très solide. Passe à un autre cours.' : pct >= 50 ? 'Bonne base. Reprends tes erreurs maintenant, tant qu\'elles sont fraîches.' : 'Ces notions demandent une relecture : refais tes erreurs, puis relis les réponses détaillées.';
     st.innerHTML = `<div class="card qcard end bilan"><h2>${cs.retry ? (cs.rlab ? 'Série terminée' : 'Erreurs reprises') : 'Série terminée'}</h2>
      ${ids.length ? `<div class="bil"><b>${pct} %</b><span>de réussite</span></div><p class="muted" style="margin:0">${so} sue${so > 1 ? 's' : ''} · ${sk.length} à revoir · ${ids.length} carte${ids.length > 1 ? 's' : ''} jugée${ids.length > 1 ? 's' : ''}</p><p style="margin:4px 0 0">${adv}</p>` : `<p class="muted">${lc.ok} sues · ${lc.ko} à revoir</p>`}
      <div class="cta">${sk.length ? `<button class="btn pri" id="retry">Refaire mes erreurs (${sk.length})</button>` : ''}<button class="btn${sk.length ? '' : ' pri'}" id="again">${cs.garde ? 'Retour à ma série' : 'Nouvelle série'}</button>${cs.garde ? '<button class="btn" id="garde2">Nouveau mode garde</button>' : ''}</div></div>`;
@@ -771,7 +769,7 @@ function render() {
   }
   const c = list[cs.pos], s = progress[c.id], m = MODS[c.m];
   st.innerHTML = `<div class="card qcard" style="--c:${m[1]}">
-   <div class="qtop"><span class="stars" title="Priorité">${STARS(c.s)}</span><span class="spe">${m[0]} · ${YR(c.y)}</span><span class="theme">${esc(c.cn)}</span>${c.tag ? `<span class="tag">${esc(c.tag)}</span>` : ''}${s ? `<span class="st ${s}">${s === 'ok' ? 'Sue' : 'À revoir'}</span>` : ''}</div>
+   <div class="qtop"><span class="spe">${m[0]} · ${YR(c.y)}</span><span class="theme">${esc(c.cn)}</span>${c.tag ? `<span class="tag">${esc(c.tag)}</span>` : ''}${s ? `<span class="st ${s}">${s === 'ok' ? 'Sue' : 'À revoir'}</span>` : ''}</div>
    <div class="qtext" id="qtext">${qhtml(c.q)}</div>
    ${cs.write ? `<textarea id="draft" placeholder="Écris ta réponse avant de retourner la carte…">${esc(draft)}</textarea>` : ''}
    ${open ? `<div class="ans">${fmt(c.a)}</div>${figBtns(c, 'a', true)}<div class="src">${esc(c.src)}</div>${fiBtn(c)}
@@ -824,7 +822,7 @@ const LET = 'ABCDEFGH';
 const mExact = (sel, c) => sel.length === c.length && c.every(i => sel.includes(i));
 function selQcm(s) {
   const due = s.status === 'due' ? dueSet() : null;
-  return QCMS.filter(c => (s.spe === 'all' || c.m === s.spe) && (s.year === 'all' || c.y === +s.year) && (!s.cours.length || s.cours.includes(c.k)) && (s.star === 'all' || (c.s || 1) >= +s.star)
+  return QCMS.filter(c => (s.spe === 'all' || c.m === s.spe) && (s.year === 'all' || c.y === +s.year) && (!s.cours.length || s.cours.includes(c.k))
     && (s.kind === 'all' || (s.kind === 'cas' ? !!c.cas : !c.cas))
     && (s.status === 'all' || (s.status === 'due' ? due.has(c.id) : s.status === 'fav' ? !!(notes[c.id] && notes[c.id].fav) : s.status === 'new' ? !progress[c.id] : progress[c.id] === s.status)));
 }
@@ -853,7 +851,6 @@ function vQcm() {
    <button type="button" class="sel" id="mCours" aria-label="Cours"></button></div>
   <div class="card cpanel" id="mPanel" hidden></div>
   <div class="ctrl"><select id="mKind" aria-label="Type"><option value="all">Tous les QCM</option><option value="iso">QCM isolés</option><option value="cas">QCM sur cas cliniques</option></select>
-   <select id="mStar" aria-label="Priorité"><option value="all">Toutes les priorités</option><option value="3">★★★ seulement</option><option value="2">★★ et ★★★</option></select>
    <select id="mStatus" aria-label="Statut"><option value="all">Tous les QCM</option><option value="new">Jamais faits</option><option value="ko">À revoir</option><option value="ok">Réussis</option><option value="fav">Favoris</option>${srsOn() ? '<option value="due">À revoir aujourd\'hui</option>' : ''}</select>
    <select id="mLen" aria-label="Longueur de la série">${lenOpts(mst.len, 1)}</select></div>
   <div class="ctrl"><input type="search" id="mSearch" aria-label="Rechercher dans les QCM" placeholder="Rechercher (ex. insulinome, gastroparésie)">
@@ -865,7 +862,6 @@ function vQcm() {
   $('mYear').value = mst.year; $('mYear').onchange = e => { mst.year = e.target.value; mThemes(); mRefilter(); };
   $('mCours').onclick = () => { const p = $('mPanel'); p.hidden = !p.hidden; if (!p.hidden) mPanel(); };
   $('mKind').value = mst.kind; $('mKind').onchange = e => { mst.kind = e.target.value; mRefilter(); };
-  $('mStar').value = mst.star; $('mStar').onchange = e => { mst.star = e.target.value; mRefilter(); };
   $('mStatus').value = mst.status; $('mStatus').onchange = e => { mst.status = e.target.value; mRefilter(); };
   $('mLen').onchange = e => { mst.len = e.target.value; mRefilter(); }; fBind('mfBtn', 'mfPan'); kbBind();
   app.querySelectorAll('.stat[data-st]').forEach(t => t.onclick = () => { mst.status = mst.status === t.dataset.st ? 'all' : t.dataset.st; $('mStatus').value = mst.status; mRefilter(); });
@@ -903,7 +899,7 @@ function mReset() { msel = new Set(); mval = false; mopen = false; mdraft = ''; 
 function mRender() {
   if (!$('mstage')) return;
   local.set('qrocrine_qcm_state', Object.assign({}, mst, { q: '' }));
-  fCount('mfBtn', (mst.spe !== 'all') + (mst.year !== 'all') + (mst.cours.length ? 1 : 0) + (mst.kind !== 'all') + (mst.star !== 'all') + (mst.status !== 'all') + (+mst.len > 0) + (mst.q ? 1 : 0) + (mst.shuffle ? 1 : 0));
+  fCount('mfBtn', (mst.spe !== 'all') + (mst.year !== 'all') + (mst.cours.length ? 1 : 0) + (mst.kind !== 'all') + (mst.status !== 'all') + (+mst.len > 0) + (mst.q ? 1 : 0) + (mst.shuffle ? 1 : 0));
   app.querySelectorAll('.stat[data-st]').forEach(t => t.classList.toggle('on', t.dataset.st === mst.status));
   const b = counts(mBase().map(c => c.id)); $('mOk').textContent = b.ok; $('mKo').textContent = b.ko; $('mNew').textContent = b.n - b.ok - b.ko;
   const n = mlist.length, lc = counts(mlist.map(c => c.id));
@@ -916,7 +912,7 @@ function mRender() {
   if (!n && !(mdone && Object.keys(msess).length)) { st.innerHTML = '<div class="card qcard end"><h2>Aucun QCM</h2><p class="muted">Aucun QCM ne correspond à ces filtres.</p></div>'; return; }
   if (mdone) {
     const ids = Object.keys(msess), sk = ids.filter(id => msess[id] === 'ko'), so = ids.length - sk.length, p = ids.length ? Math.round(so / ids.length * 100) : 0;
-    const adv = !ids.length ? '' : p >= 80 ? 'Très solide. Passe à un autre cours, ou resserre sur les ★★★.' : p >= 50 ? 'Bonne base. Refais tes erreurs maintenant, tant qu\'elles sont fraîches.' : 'Relis les explications des QCM ratés, puis refais tes erreurs.';
+    const adv = !ids.length ? '' : p >= 80 ? 'Très solide. Passe à un autre cours.' : p >= 50 ? 'Bonne base. Refais tes erreurs maintenant, tant qu\'elles sont fraîches.' : 'Relis les explications des QCM ratés, puis refais tes erreurs.';
     const miss = sk.map(id => ALL_QCM.find(q => q.id === id)).filter(Boolean), dur = mt0 ? Date.now() - mt0 : 0;
     st.innerHTML = `<div class="card qcard end bilan${p === 100 && ids.length ? ' perfect' : ''}"><h2>${p === 100 && ids.length ? 'Sans faute !' : 'Série terminée'}</h2>${ids.length ? `<div class="bil"><b>${p} %</b><span>de réussite</span></div><p class="muted" style="margin:0">${so} juste${so > 1 ? 's' : ''} · ${sk.length} à revoir · ${ids.length} QCM répondu${ids.length > 1 ? 's' : ''}</p>
       <div class="mstats"><span><b>${mbest}</b> meilleure série</span>${dur ? `<span><b>${mDur(dur)}</b> au total</span><span><b>${Math.max(1, Math.round(dur / 1000 / ids.length))} s</b> par QCM</span>` : ''}</div><p style="margin:4px 0 0">${adv}</p>` : ''}
@@ -953,7 +949,7 @@ function mRender() {
   st.innerHTML = `${cas ? `<details class="card mcas" style="--c:${m[1]}" data-cas="${esc(cas.id)}"${mCasOpen.has(cas.id) ? ' open' : ''}><summary>Cas clinique · ${esc(cas.title)}</summary><div class="vig-b">${fmt(cas.v)}</div></details>` : ''}
    ${c.pre ? `<div class="card mpre">${inl(c.pre)}</div>` : ''}
    <div class="card qcard mcard${mAnim === c.id ? ' anim' : ''}" style="--c:${m[1]}">
-   <div class="qtop"><span class="stars" title="Priorité">${STARS(c.s)}</span><span class="spe">${m[0]} · ${YR(c.y)}</span><span class="theme">${esc(c.cn)}</span>${cas ? `<span class="tag">QCM sur cas · ${iCas}/${nCas.length}</span>` : ''}${s ? `<span class="st ${s}">${s === 'ok' ? 'Réussi' : 'À revoir'}</span>` : ''}</div>
+   <div class="qtop"><span class="spe">${m[0]} · ${YR(c.y)}</span><span class="theme">${esc(c.cn)}</span>${cas ? `<span class="tag">QCM sur cas · ${iCas}/${nCas.length}</span>` : ''}${s ? `<span class="st ${s}">${s === 'ok' ? 'Réussi' : 'À revoir'}</span>` : ''}</div>
    <div class="qtext mq">${qhtml(c.q)}</div>${body}${itw(c.id)}</div>`;
   const cd = st.querySelector('.mcas'); if (cd) cd.ontoggle = () => { if (cd.open) mCasOpen.add(cas.id); else mCasOpen.delete(cas.id); };
   st.querySelectorAll('.mo:not([disabled])').forEach(bt => bt.onclick = () => mToggle(+bt.dataset.i));
@@ -1199,13 +1195,13 @@ window.addEventListener('online', async () => {
 /* Outils sous chaque question : favori, note personnelle, signalement */
 const MOTIFS = ['Réponse fausse', 'Réponse incomplète', 'Source manquante ou erronée', 'Faute de frappe', 'Question mal classée', 'Autre'];
 const itemQ = id => { if (id.startsWith('d:')) { const [, cid, j] = id.split(':'), c = ALL_CASES.find(x => x.id === cid); return c && c.qs[+j] ? c.qs[+j].q : id; } if (QIDS.has(id)) { const q = ALL_QCM.find(x => x.id === id); return q ? q.q + (q.o.length ? ' — ' + q.o.map((o, i) => LET[i] + '. ' + o).join(' ; ') : '') : id; } const c = ALL_CARDS.find(x => x.id === id); return c ? c.q : id; };
-const itw = id => { const n = notes[id] || {}; return `<div class="itw" data-item="${esc(id)}"><div class="itools"><button type="button" class="it-f${n.fav ? ' on' : ''}" aria-pressed="${!!n.fav}">${n.fav ? '★ Favori' : '☆ Favori'}</button><button type="button" class="it-n${n.body ? ' on' : ''}">${n.body ? 'Ma note ✎' : 'Ma note'}</button><button type="button" class="it-r">Signaler</button></div><div class="it-p" hidden></div></div>`; };
+const itw = id => { const n = notes[id] || {}; return `<div class="itw" data-item="${esc(id)}"><div class="itools"><button type="button" class="it-f${n.fav ? ' on' : ''}" aria-pressed="${!!n.fav}">${n.fav ? '♥ Favori' : '♡ Favori'}</button><button type="button" class="it-n${n.body ? ' on' : ''}">${n.body ? 'Ma note ✎' : 'Ma note'}</button><button type="button" class="it-r">Signaler</button></div><div class="it-p" hidden></div></div>`; };
 function bindTools(root) {
   root.querySelectorAll('.itw').forEach(w => {
     const id = w.dataset.item, P = w.querySelector('.it-p'), F = w.querySelector('.it-f'), N = w.querySelector('.it-n');
     w.onclick = e => e.stopPropagation();
     const panel = (m, html) => { if (!P.hidden && P.dataset.m === m) { P.hidden = true; return false; } P.dataset.m = m; P.hidden = false; P.innerHTML = html; P.querySelector('.it-c').onclick = () => P.hidden = true; return true; };
-    F.onclick = () => { const f = !(notes[id] && notes[id].fav); saveNote(id, { fav: f }); F.classList.toggle('on', f); F.textContent = f ? '★ Favori' : '☆ Favori'; F.setAttribute('aria-pressed', f); toast(f ? 'Ajoutée à tes favoris' : 'Retirée de tes favoris'); };
+    F.onclick = () => { const f = !(notes[id] && notes[id].fav); saveNote(id, { fav: f }); F.classList.toggle('on', f); F.textContent = f ? '♥ Favori' : '♡ Favori'; F.setAttribute('aria-pressed', f); toast(f ? 'Ajoutée à tes favoris' : 'Retirée de tes favoris'); };
     N.onclick = () => {
       const cur = (notes[id] || {}).body || '';
       if (!panel('n', `<label class="it-l">Ma note — privée, visible par toi seul</label><textarea class="it-in" maxlength="3000" placeholder="Un piège, une précision, un lien avec un autre cours…">${esc(cur)}</textarea><div class="it-a"><button type="button" class="btn pri it-s">Enregistrer</button>${cur ? '<button type="button" class="btn it-d">Effacer la note</button>' : ''}<button type="button" class="btn ghost it-c">Fermer</button></div>`)) return;
@@ -1296,7 +1292,7 @@ function planSummary() {
 /* ───────── Tableau de bord ───────── */
 const SHORT = { endo: 'Endo', diab: 'Diabéto' };
 const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
-function readiness(m) { let w = 0, s = 0; CARDS.forEach(c => { if (c.m !== m) return; const x = c.s || 1; w += x; if (progress[c.id] === 'ok') s += x; }); return w ? s / w * 100 : 0; }
+function readiness(m) { let w = 0, s = 0; CARDS.forEach(c => { if (c.m !== m) return; const x = 1; w += x; if (progress[c.id] === 'ok') s += x; }); return w ? s / w * 100 : 0; }
 const rLab = p => p >= 85 ? 'Prêt' : p >= 70 ? 'Solide' : p >= 40 ? 'En progression' : 'À construire';
 const gauge = p => `<svg class="gg" viewBox="0 0 120 66" aria-hidden="true"><path d="M10 60 A50 50 0 0 1 110 60" class="gg-b" pathLength="100"/><path d="M10 60 A50 50 0 0 1 110 60" class="gg-f" pathLength="100" stroke-dasharray="${Math.max(0.01, p).toFixed(1)} 100"/></svg>`;
 let stSort = 'prog';
@@ -1424,7 +1420,7 @@ function vPass() {
 }
 function vStats() {
   const L = local.get(uk('qrocrine_log'), []), H = local.get(uk('qrocrine_exams'), []);
-  const ready = Object.keys(MODS).filter(m => CARDS.some(c => c.m === m)).map(m => { const p = readiness(m); return `<div class="card tile rdy" style="--c:${MODS[m][1]}"><h3 style="color:var(--c)">${MODS[m][0]}</h3><div class="ggw">${gauge(p)}<div class="gg-t"><b>${Math.round(p)} %</b><span>${rLab(p)}</span></div></div><div class="muted" style="font-size:calc(13.5px*var(--fz,1));text-align:center">Pondéré par la priorité : ★★★ compte triple, ★★ double.</div></div>`; }).join('');
+  const ready = Object.keys(MODS).filter(m => CARDS.some(c => c.m === m)).map(m => { const p = readiness(m); return `<div class="card tile rdy" style="--c:${MODS[m][1]}"><h3 style="color:var(--c)">${MODS[m][0]}</h3><div class="ggw">${gauge(p)}<div class="gg-t"><b>${Math.round(p)} %</b><span>${rLab(p)}</span></div></div></div>`; }).join('');
   // évolution 30 jours
   const days = []; for (let i = 29; i >= 0; i--) days.push(dstr(new Date(midnight() - i * DAY)));
   const by = {}; L.forEach(e => { const o = by[e.d] || (by[e.d] = { n: 0, ok: 0 }); o.n++; if (e.ok) o.ok++; });
@@ -1489,8 +1485,7 @@ function pickCards(pool, n, auto) {
   const q = Object.keys(by).map(k => { const x = n * by[k].length / pool.length; return { k, x, f: Math.floor(x) }; });
   let r = n - q.reduce((s, o) => s + o.f, 0); q.slice().sort((a, b) => (b.x - b.f) - (a.x - a.f)).forEach(o => { if (r > 0) { o.f++; r--; } });
   const out = [];
-  q.forEach(o => { const L = by[o.k], s3 = shuf(L.filter(c => c.s === 3)), ot = shuf(L.filter(c => c.s !== 3)), w = Math.min(s3.length, Math.ceil(o.f / 2));
-    const t = s3.slice(0, w).concat(ot.slice(0, o.f - w)); if (t.length < o.f) t.push(...s3.slice(w, w + o.f - t.length)); out.push(...t); });
+  q.forEach(o => { out.push(...shuf(by[o.k]).slice(0, o.f)); });
   return shuf(out);
 }
 function pickCases(pool, n, auto) {
@@ -1547,7 +1542,7 @@ function exSetup() {
      ${wd ? `<div class="exrow"><div><label>Nombre de cas cliniques</label><input type="number" id="exNd" min="0" max="${pd.length}" value="${nd}" inputmode="numeric"><div class="muted sm">${pd.length} disponibles</div></div></div>
        <label>Thèmes des cas cliniques</label><button type="button" class="sel" id="exTh">${es.th.length === 0 ? 'Tous les thèmes' : es.th.length === 1 ? esc(es.th[0].split('|')[1]) : es.th.length + ' thèmes sélectionnés'}</button><div class="card cpanel" id="exTP" hidden></div>` : ''}
      ${wm ? `<div class="exrow"><div><label>Nombre de QCM</label><input type="number" id="exNm" min="0" max="${pm.length}" value="${nm}" inputmode="numeric"><div class="muted sm">${pm.length} disponibles · corrigés automatiquement (réponse exacte)</div></div></div>` : ''}
-     <label class="sw"><input type="checkbox" id="exAuto"${es.auto ? ' checked' : ''}> <span><b>Laisser le site composer l'examen</b><br><span class="muted">Questions réparties selon la taille de chaque cours, avec environ la moitié de questions prioritaires ★★★, et cas cliniques répartis entre les thèmes. Sinon, tirage entièrement au hasard dans ta sélection.</span></span></label></div>
+     <label class="sw"><input type="checkbox" id="exAuto"${es.auto ? ' checked' : ''}> <span><b>Laisser le site composer l'examen</b><br><span class="muted">Questions réparties selon la taille de chaque cours, et cas cliniques répartis entre les thèmes. Sinon, tirage entièrement au hasard dans ta sélection.</span></span></label></div>
      <div class="sect">Durée</div><div class="card tile">
       <div class="muted" style="font-size:calc(15px*var(--fz,1))">Durée proposée : <b style="color:var(--ink)">${hm(propDur(nq, nd, nm))}</b> (environ 2,4 min par QROC, 1 min 30 par QCM et 1 h par cas clinique). Tu peux l'ajuster.</div>
       <div class="durc"><button type="button" class="btn" id="exM">− 15 min</button><div class="durv"><input type="number" id="exDur" min="5" max="600" step="5" value="${es.dur}" inputmode="numeric"> <span>min</span><div class="muted sm">${hm(es.dur)}</div></div><button type="button" class="btn" id="exP">+ 15 min</button></div>
@@ -1758,7 +1753,7 @@ function vProfile() {
     <label${scoped() ? ' hidden' : ''}>Années</label><div class="chk"${scoped() ? ' hidden' : ''}>${[1, 2].map(y => `<label><input type="checkbox" class="plY" value="${y}"${P.years.includes(y) ? ' checked' : ''}> ${YR(y)}</label>`).join('')}</div>
     <div class="cta" style="justify-content:flex-start;margin-top:10px"><button class="btn pri" id="plS">Enregistrer le planning</button></div>
     <div id="plR" class="muted" style="font-size:calc(15px*var(--fz,1))">${planSummary()}</div></div></div>
-   <div class="sect">Mes favoris et notes</div><div class="card tile" id="favL">${favs.length ? favList(favs) : '<p class="muted" style="margin:0">Aucun favori pour l\'instant. Touche « ☆ Favori » ou « Ma note » sous une question pour la retrouver ici.</p>'}</div>
+   <div class="sect">Mes favoris et notes</div><div class="card tile" id="favL">${favs.length ? favList(favs) : '<p class="muted" style="margin:0">Aucun favori pour l\'instant. Touche « ♡ Favori » ou « Ma note » sous une question pour la retrouver ici.</p>'}</div>
    <div class="sect">Progression</div><div class="card tile">
    <p class="muted" style="margin:0">Remettre à zéro efface définitivement les « sue » et « à revoir » choisis.</p>
    <div class="cta" style="justify-content:flex-start"><button class="btn" id="rC">Remettre les QROC à zéro</button><button class="btn" id="rD">Remettre les dossiers à zéro</button></div>
@@ -1802,7 +1797,7 @@ async function fsToggle(on) { const d = document.documentElement;
   try { if (on && !fsOn()) await (d.requestFullscreen ? d.requestFullscreen({ navigationUI: 'hide' }) : d.webkitRequestFullscreen()); else if (!on && fsOn()) await (document.exitFullscreen ? document.exitFullscreen() : document.webkitExitFullscreen()); }
   catch (e) { toast('Le plein écran a été refusé par le navigateur'); } }
 ['fullscreenchange', 'webkitfullscreenchange'].forEach(ev => document.addEventListener(ev, () => { const c = $('fsOn'); if (c) c.checked = fsOn(); }));
-const gardeTxt = () => { const G = prefs().garde; return `${G.n} questions ★★★ mélangées, ${G.min} minutes`; };
+const gardeTxt = () => { const G = prefs().garde; return `${G.n} questions mélangées, ${G.min} minutes`; };
 
 /* Minuteur Pomodoro : repères horaires enregistrés, il continue d'une page à l'autre et après un rechargement */
 let poT = null, poAC = null;
@@ -1882,7 +1877,7 @@ function vSettings() {
     <label class="sw"><input type="checkbox" id="poSnd"${PO.snd ? ' checked' : ''}> <span>Petit signal sonore et vibration à chaque changement</span></label>
     <div class="cta" id="poC" style="justify-content:flex-start" hidden></div></div>
    <div class="sect">Mode garde</div><div class="card tile">
-    <div class="muted">Une série courte de QROC ★★★ tirées au hasard, en temps limité, comme une question posée en garde.</div>
+    <div class="muted">Une série courte de QROC tirées au hasard, en temps limité, comme une question posée en garde.</div>
     <div class="pogrid"><label>Questions${sel('gN', [5, 10, 15, 20], G.n, ' questions')}</label><label>Durée${sel('gM', [5, 10, 15, 20], G.min, ' min')}</label></div>
     <div class="cta" style="justify-content:flex-start"><button class="btn pri" type="button" id="gGo">Lancer le mode garde</button></div></div>
    <div class="sect">Mon parcours</div><div class="card tile">
@@ -1967,7 +1962,7 @@ function favList(ids) {
   const fd = ids.filter(id => id.startsWith('d:'));
   const row = id => { const n = notes[id], d = id.startsWith('d:'), m = QIDS.has(id), c = d ? CASES.find(x => x.id === id.split(':')[1]) : m ? QCMS.find(x => x.id === id) : CARDS.find(x => x.id === id); if (!c) return '';
     const lab = d ? `Dossier · ${esc(c.title)} · question ${+id.split(':')[2] + 1}` : m ? `QCM · ${esc(c.cn)}` : `QROC · ${esc(c.cn)}`;
-    return `<div class="fv"><div class="fv-h"><span class="muted">${n.fav ? '★ ' : ''}${lab}</span><button type="button" class="btn fv-o" data-id="${esc(id)}">Ouvrir</button></div><div class="fv-q">${esc(itemQ(id).slice(0, 180))}${itemQ(id).length > 180 ? '…' : ''}</div>${n.body ? `<div class="fv-n">${esc(n.body).replace(/\n/g, '<br>')}</div>` : ''}</div>`; };
+    return `<div class="fv"><div class="fv-h"><span class="muted">${n.fav ? '♥ ' : ''}${lab}</span><button type="button" class="btn fv-o" data-id="${esc(id)}">Ouvrir</button></div><div class="fv-q">${esc(itemQ(id).slice(0, 180))}${itemQ(id).length > 180 ? '…' : ''}</div>${n.body ? `<div class="fv-n">${esc(n.body).replace(/\n/g, '<br>')}</div>` : ''}</div>`; };
   return (fq.filter(id => notes[id].fav).length ? `<div class="cta" style="justify-content:flex-start;margin-bottom:4px"><button class="btn pri" type="button" id="fvAll">Réviser mes QROC favorites (${fq.filter(id => notes[id].fav).length})</button></div>` : '') + fq.map(row).join('') + (fm.filter(id => notes[id].fav).length ? `<div class="cta" style="justify-content:flex-start;margin:8px 0 4px"><button class="btn" type="button" id="fvAllM">Réviser mes QCM favoris (${fm.filter(id => notes[id].fav).length})</button></div>` : '') + fm.map(row).join('') + fd.map(row).join('');
 }
 function bindFavList(root) {
