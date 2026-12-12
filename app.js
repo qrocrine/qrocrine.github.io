@@ -40,7 +40,8 @@ function openFig(src, cap) {
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('.figb'); if (b) { e.preventDefault(); e.stopPropagation(); openFig(b.dataset.src, b.dataset.cap); } });
 // Fiches de révision liées à une question : bouton sous la réponse, ouvre le PDF dans un nouvel onglet
 const FICHES = DATA.fiches || {};
-const fiBtn = o => { const l = (o && o.fi || []).filter(f => FICHES[f]); return l.length ? `<div class="fiches">${l.map(f => `<a class="fiche" href="${esc(FICHES[f].f)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Ouvrir la fiche pour réviser le thème"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg><span>Fiche · ${esc(FICHES[f].t)}</span></a>`).join('')}</div>` : ''; };
+const fiName = f => 'QROCrine-' + String(f).split('/').pop();
+const fiBtn = o => { const l = (o && o.fi || []).filter(f => FICHES[f]); return l.length ? `<div class="fiches">${l.map(f => `<a class="fiche" href="${esc(FICHES[f].f)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Ouvrir la fiche pour réviser le thème"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg><span>Fiche · ${esc(FICHES[f].t)}</span></a><a class="fiche-dl" href="${esc(FICHES[f].f)}" download="${esc(fiName(FICHES[f].f))}" onclick="event.stopPropagation()" title="Télécharger la fiche" aria-label="Télécharger la fiche ${esc(FICHES[f].t)}"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg></a>`).join('')}</div>` : ''; };
 const inl = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/==(.+?)==/g, '<mark>$1</mark>');
 const norm = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 function fmt(t) {
@@ -99,7 +100,7 @@ function sfx(kind) {
 }
 // premier contact avec l'écran ou le clavier : on prépare l'audio dans le geste lui-même
 ['pointerdown', 'touchend', 'keydown'].forEach(ev => document.addEventListener(ev, () => { if (sfxOn() && (!sfxAC || sfxAC.state !== 'running')) sfxCtx(); }, { capture: true, passive: true }));
-document.addEventListener('click', e => { const el = e.target && e.target.closest && e.target.closest('button,.btn,.tabbar a,.mo,input[type=checkbox],input[type=radio],select,summary,.fiche,.figb');
+document.addEventListener('click', e => { const el = e.target && e.target.closest && e.target.closest('button,.btn,.tabbar a,.mo,input[type=checkbox],input[type=radio],select,summary,.fiche,.fiche-dl,.fiv-dl,.figb');
   if (!el || el.disabled || !sfxOn()) return; sfxCtx(); clearTimeout(sfxClk); sfxClk = setTimeout(() => { sfxClk = null; sfx('click'); }, 0); }, true);
 const HDR = () => { const t = document.querySelector('.top'); return t ? t.getBoundingClientRect().height : 60; };
 function reveal(el) { if (!el) return; const r = el.getBoundingClientRect(), bot = innerHeight * 0.6, at = Math.max(HDR() + 12, innerHeight * 0.3);
@@ -2081,7 +2082,7 @@ function fvKey(e) { if (e.key === 'Escape') fvClose(); }
 async function fvOpen(href, title) {
   fvClose(); fvPrev = document.activeElement;
   const o = document.createElement('div'); o.id = 'fv'; o.className = 'fiv'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true'); o.setAttribute('aria-label', title || 'Fiche');
-  o.innerHTML = `<div class="fiv-h"><button type="button" class="fiv-x" aria-label="Fermer la fiche">✕</button><b>${esc(title || 'Fiche')}</b><span class="fiv-z" hidden><button type="button" data-z="-1" aria-label="Réduire">−</button><button type="button" data-z="1" aria-label="Agrandir">+</button></span></div><div class="fiv-b" id="fvB"><div class="spin" role="status" aria-label="Chargement"></div></div>`;
+  o.innerHTML = `<div class="fiv-h"><button type="button" class="fiv-x" aria-label="Fermer la fiche">✕</button><b>${esc(title || 'Fiche')}</b><a class="fiv-dl" href="${esc(href)}" download="${esc(fiName(href))}" aria-label="Télécharger la fiche" title="Télécharger la fiche"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg></a><span class="fiv-z" hidden><button type="button" data-z="-1" aria-label="Réduire">−</button><button type="button" data-z="1" aria-label="Agrandir">+</button></span></div><div class="fiv-b" id="fvB"><div class="spin" role="status" aria-label="Chargement"></div></div>`;
   document.body.appendChild(o); document.documentElement.classList.add('fiv-on');
   o.querySelector('.fiv-x').onclick = fvClose; document.addEventListener('keydown', fvKey); o.querySelector('.fiv-x').focus({ preventScroll: true });
   const B = $('fvB');
