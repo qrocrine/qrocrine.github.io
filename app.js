@@ -431,7 +431,8 @@ function heroStats() {
   const up = t => t.charAt(0).toUpperCase() + t.slice(1);
   const it = [roundCount(ALL_CARDS.length) + ' QROC', roundCount(ALL_QCM.length) + ' QCM', roundCount(ALL_CASES.length) + ' dossiers cliniques', 'annales d\'examen'];
   it[0] = up(it[0]);
-  return it.map(t => `<span>${t}</span>`).join(' · ');
+  // sur téléphone : deux lignes équilibrées (QROC · QCM / dossiers · annales), sans point orphelin en bout de ligne
+  return it.map(t => `<span>${t}</span>`).map((t, i) => i === 0 ? t : (i === 2 ? '<span class="s2"> · </span><br class="hbr">' : ' · ') + t).join('');
 }
 function vLanding() {
   app.innerHTML = `<section class="hero"><img src="logo.svg" alt="Logo QROCrine">
