@@ -2107,7 +2107,7 @@ async function fvOpen(href, title) {
   document.body.appendChild(o); document.documentElement.classList.add('fiv-on');
   o.querySelector('.fiv-x').onclick = fvClose; document.addEventListener('keydown', fvKey); o.querySelector('.fiv-x').focus({ preventScroll: true });
   const B = $('fvB');
-  if (!/\.pdf$/i.test(href)) { B.innerHTML = `<iframe class="fiv-f" src="${esc(href)}" title="${esc(title || 'Fiche')}"></iframe>`; return; }
+  if (!/\.pdf$/i.test(href)) { B.innerHTML = `<iframe class="fiv-f" src="${esc(href)}" title="${esc(title || 'Fiche')}"></iframe>`; const f = B.querySelector('iframe'); f.addEventListener('load', () => { try { if (window.qrProtect) window.qrProtect(f.contentDocument); } catch (e) { } }); return; }
   try {
     const L = await pdfLoad(); if (!$('fv')) return;
     const res = await fetch(href); if (!res.ok) throw new Error('fiche');

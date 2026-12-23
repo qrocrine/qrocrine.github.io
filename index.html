@@ -627,6 +627,11 @@ html.fiv-on,html.fiv-on body{overflow:hidden}
 .bdgN-t{display:flex;flex-direction:column;text-decoration:none;color:inherit;line-height:1.25;font-size:calc(14px*var(--fz,1));min-width:0}.bdgN-t span{color:var(--muted);font-size:calc(13px*var(--fz,1))}
 .bdgN-x{border:0;background:transparent;color:var(--muted);font-size:16px;width:32px;height:32px;border-radius:8px;cursor:pointer;flex:none}
 @media (max-width:560px){.pm-w{grid-template-columns:42% 1fr;gap:10px}.pm-o{padding:6px 8px;min-height:36px;font-size:calc(13px*var(--fz,1))}.bgrid{grid-template-columns:1fr}}
+/* Protection du contenu : pas de sélection ni de copie hors des champs de saisie, pas d'impression */
+body{-webkit-user-select:none;user-select:none}
+input,textarea,select,[contenteditable]:not([contenteditable="false"]),[contenteditable]:not([contenteditable="false"]) *{-webkit-user-select:text;user-select:text}
+img,canvas,video{-webkit-user-drag:none;-webkit-touch-callout:none}
+@media print{html,body{background:#fff!important}body>*{display:none!important}body::before{content:"Impression non disponible.";display:block;padding:40px;font:16px sans-serif;color:#000}}
 </style>
 </head>
 <body>
@@ -651,6 +656,13 @@ html.fiv-on,html.fiv-on body{overflow:hidden}
   <a href="#/profil" data-r="profil"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>Profil</a>
 </nav>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>/* Protection du contenu : copie, clic droit, glisser et impression bloqués hors des champs de saisie. */
+(function(){function ed(e){var t=e.target;if(t&&t.nodeType!==1)t=t.parentElement;return !!(t&&t.closest&&t.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"])'));}
+function stop(e){if(!ed(e))e.preventDefault();}
+function protect(d){if(!d||d.__qrp)return;d.__qrp=1;['contextmenu','copy','cut','selectstart','dragstart'].forEach(function(n){d.addEventListener(n,stop);});
+d.addEventListener('keydown',function(e){if((e.ctrlKey||e.metaKey)&&!e.altKey&&(e.key==='p'||e.key==='P')){e.preventDefault();}});}
+window.qrProtect=function(d){try{protect(d);if(d!==document&&d.head){var st=d.createElement('style');st.textContent='body{-webkit-user-select:none;user-select:none}input,textarea,select{-webkit-user-select:text;user-select:text}img{-webkit-user-drag:none;-webkit-touch-callout:none}@media print{body{display:none!important}}';d.head.appendChild(st);}}catch(e){}};
+window.qrProtect(document);})();</script>
 <script src="config.js"></script>
 <script src="data.js"></script>
 <script type="module" src="app.js"></script>
