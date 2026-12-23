@@ -54,6 +54,7 @@ function fmt(t) {
         rows.slice(1).map(r => '<tr>' + r.map(c => '<td>' + inl(c) + '</td>').join('') + '</tr>').join('') + '</table></div>'; continue;
     }
     if (l.startsWith('• ')) { o += '<ul>'; while (i < L.length && L[i].startsWith('• ')) { o += '<li>' + inl(L[i].slice(2)) + '</li>'; i++; } o += '</ul>'; continue; }
+    if (/^\*\*Update [^*]+\*\*$/.test(l.trim())) { o += '<div class="h upd"><span>' + esc(l.trim().slice(2, -2)) + '</span></div>'; i++; continue; }
     if (/^\*\*[^*]+\*\*\s*:?$/.test(l.trim())) { o += '<div class="h"><span>' + inl(l.trim().replace(/^\*\*|\*\*\s*:?$/g, '')) + '</span></div>'; i++; continue; }
     if (l.trim()) o += '<p>' + inl(l) + '</p>'; i++;
   }
