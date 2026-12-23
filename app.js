@@ -41,7 +41,7 @@ document.addEventListener('click', e => { const b = e.target.closest && e.target
 const FICHES = DATA.fiches || {};
 const fiName = f => 'QROCrine-' + String(f).split('/').pop();
 const fiBtn = o => { const l = (o && o.fi || []).filter(f => FICHES[f]); return l.length ? `<div class="fiches">${l.map(f => `<a class="fiche" href="${esc(FICHES[f].f)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Ouvrir la fiche pour réviser le thème"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg><span>Fiche · ${esc(FICHES[f].t)}</span></a><a class="fiche-dl" href="${esc(FICHES[f].f)}" download="${esc(fiName(FICHES[f].f))}" onclick="event.stopPropagation()" title="Télécharger la fiche" aria-label="Télécharger la fiche ${esc(FICHES[f].t)}"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg></a>`).join('')}</div>` : ''; };
-const inl = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/==(.+?)==/g, '<mark>$1</mark>');
+const inl = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/==(.+?)==/g, '<mark>$1</mark>').replace(/!!(.+?)!!/g, '<span class="rd">$1</span>');
 const norm = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 function fmt(t) {
   if (t.indexOf('\n') < 0 && !t.startsWith('| ') && !t.startsWith('• ')) return '<p>' + inl(t) + '</p>';
@@ -738,7 +738,7 @@ function rnd(seed) { let s = seed; return () => { s = (s * 9301 + 49297) % 23328
 function build() {
   const q = norm(cs.q.trim());
   if (cs.retry) { list = cs.retry.map(id => CARDS.find(c => c.id === id)).filter(Boolean); if (cs.pos >= list.length) cs.pos = 0; return; }
-  list = selCards(cs).filter(c => !q || norm(c.q + ' ' + c.a.replace(/\*\*/g, '') + ' ' + c.cn + ' ' + (c.tag || '')).includes(q));
+  list = selCards(cs).filter(c => !q || norm(c.q + ' ' + c.a.replace(/\*\*|==|!!/g, '') + ' ' + c.cn + ' ' + (c.tag || '')).includes(q));
   if (cs.shuffle) { const r = rnd(cs.seed); for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1));[list[i], list[j]] = [list[j], list[i]]; } }
   if (+cs.len > 0 && !q) {
     const S = Array.isArray(cs.ser) ? cs.ser.map(id => CARDS.find(c => c.id === id)).filter(Boolean) : [];
@@ -893,7 +893,7 @@ function mPanel() {
 function mBuild() {
   if (mst.retry) { mlist = mst.retry.map(id => QCMS.find(c => c.id === id)).filter(Boolean); if (mst.pos >= mlist.length) mst.pos = 0; return; }
   const q = norm(mst.q.trim());
-  let G = mOrder(selQcm(mst).filter(c => !q || norm(c.q + ' ' + c.o.join(' ') + ' ' + c.e.replace(/\*\*/g, '') + ' ' + c.cn + ' ' + ((casOf(c) || {}).title || '')).includes(q)));
+  let G = mOrder(selQcm(mst).filter(c => !q || norm(c.q + ' ' + c.o.join(' ') + ' ' + c.e.replace(/\*\*|==|!!/g, '') + ' ' + c.cn + ' ' + ((casOf(c) || {}).title || '')).includes(q)));
   if (mst.shuffle) { const r = rnd(mst.seed); for (let i = G.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [G[i], G[j]] = [G[j], G[i]]; } }
   mlist = G.flat();
   if (+mst.len > 0 && !q) {
