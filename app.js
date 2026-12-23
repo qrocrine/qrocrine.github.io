@@ -1,7 +1,8 @@
 /* QROCrine — application. */
 import { ORGANS, BADGES, TIER, pNew, pFix, pRecord, pBackfill, pMerge, pStats, bState, courseState, pEval, organOf } from './passeport.js?v=1';
 const CFG = window.QROCRINE_CONFIG || {};
-const DATA = window.QROCRINE_DATA || { cartes: [], dossiers: [] };
+const OK_HOST = !location.hostname || ['qrocrine.github.io', 'localhost', '127.0.0.1'].includes(location.hostname);
+const DATA = (OK_HOST && window.QROCRINE_DATA) || { cartes: [], dossiers: [] };
 const ALL_CARDS = DATA.cartes, ALL_CASES = DATA.dossiers, ALL_QCM = DATA.qcm || [], QCAS = DATA.qcmCas || [];
 let CARDS = ALL_CARDS, CASES = ALL_CASES, QCMS = ALL_QCM;
 const QIDS = new Set(ALL_QCM.map(q => q.id));
