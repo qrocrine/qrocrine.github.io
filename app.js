@@ -419,10 +419,25 @@ const go = r => { if (location.hash === '#/' + r) route(); else location.hash = 
 window.addEventListener('hashchange', route);
 
 /* ───────── Pages publiques ───────── */
+/* Chiffres de l'accueil : arrondis vers le bas, pour rester justes quand du contenu s'ajoute */
+function roundCount(n) {
+  const f = x => x.toLocaleString('fr-FR').replace(/\s/g, '\u00a0');
+  const top = Math.ceil(n / 100) * 100;
+  if (n >= 1000 && top > n && top - n <= n * 0.02) return 'près de ' + f(top);
+  const step = n >= 1000 ? 50 : n >= 100 ? 10 : 5, low = Math.floor(n / step) * step;
+  return low === n || low === 0 ? f(n) : 'plus de ' + f(low);
+}
+function heroStats() {
+  const up = t => t.charAt(0).toUpperCase() + t.slice(1);
+  const it = [roundCount(ALL_CARDS.length) + ' QROC', roundCount(ALL_QCM.length) + ' QCM', roundCount(ALL_CASES.length) + ' dossiers cliniques', 'annales d\'examen'];
+  it[0] = up(it[0]);
+  return it.map(t => `<span>${t}</span>`).join(' · ');
+}
 function vLanding() {
   app.innerHTML = `<section class="hero"><img src="logo.svg" alt="Logo QROCrine">
   <div class="wm"><b>QROC</b><span>rine</span></div><div class="slogan">Endocrino · Diabéto</div>
-  <p>Révision en endocrinologie-diabétologie : ${CARDS.length} QROC, ${QCMS.length} QCM et ${CASES.length} dossiers cliniques, avec ta progression personnelle sur téléphone et ordinateur.</p>
+  <div class="hstat">${heroStats()}</div><div class="hfree">Gratuit, sans pub, réponses sourcées</div>
+  <p>Révision en endocrinologie-diabétologie, avec ta progression personnelle sur téléphone et ordinateur.</p>
   <div class="cta"><a class="btn pri big" href="#/inscription">Créer mon compte</a><a class="btn big" href="#/connexion">Se connecter</a></div>
   <div class="cta" style="margin-top:10px"><a class="btn" href="#/guide">▶ Voir le guide vidéo</a></div></section>
   <div class="feats">
